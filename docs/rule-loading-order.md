@@ -12,9 +12,26 @@ This answers:
 - what optional rules may be enabled
 - what principles override local convenience
 
+## 1a. Review route (reviewing a pull request, not authoring one)
+
+Reviewers do not follow sections 2-3. They read `AGENTS.md` only up to its
+"Choose Your Route" section, then `agents/reviewer.md` (Step 0). That loads at
+entry: the reviewer profile, `rules/09-git-and-publication-boundaries.md`, and
+`rules/10-branch-pr-commit-conventions.md` when enabled. Everything else is
+loaded on demand, each with an explicit trigger listed in the profile:
+
+- `rules/00-project-planning.md`: the change is a multi-feature project plan
+- `rules/02-prd.md`: the PR adds or changes a PRD or its acceptance criteria
+- `rules/03-task-generation.md`: the PR adds or changes a PRD-derived task list
+- `rules/design/30-38`: the diff touches user-facing UX
+- `rules/06`, `rules/12`, `rules/13`: only when the reviewer itself does that
+  activity (session state, paste-ready output, phase-gate audit)
+
+Authoring agents keep sections 2-3 unchanged.
+
 ## 2. Core workflow rules
 
-For implementation work, load:
+For implementation and other authoring work, load:
 - `rules/00-project-planning.md` when scope is multi-feature
 - `rules/01-workflow-overview.md`
 - `rules/02-prd.md`
