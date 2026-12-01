@@ -1,5 +1,15 @@
 # AI Development Rules
 
+## Choose Your Route
+
+- **Reviewing a pull request (not authoring one):** do not load the full rule
+  set. Read [agents/reviewer.md](agents/reviewer.md) and follow its review-only
+  entry route; it names the few rules a review needs and the trigger for each
+  one that is loaded on demand. Skip the rest of this file, except the
+  `Optional Rules` lists when the profile asks whether a rule is enabled.
+- **Authoring** (planning, PRDs, tasks, implementation, validation): continue
+  below and read all required rules.
+
 These rules govern how AI agents approach feature development in this project.
 They are **mandatory** — not suggestions.
 

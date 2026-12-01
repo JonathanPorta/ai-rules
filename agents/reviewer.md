@@ -10,6 +10,55 @@ contract. You do not implement features — you verify them.
 
 ## Your Workflow
 
+### Step 0: Review-Only Entry (load only this)
+
+This profile is the review-only entry route from `AGENTS.md`. Do **not** read
+all rules. Links below are relative to this file's real location,
+`agents/reviewer.md`, so they resolve both in the ai-rules repo and when
+vendored as `.ai-rules/`. `.github/agents/reviewer.md` is a symlink to this
+file: if you opened the profile through that path, resolve the symlink first.
+The rules are in the `rules/` directory beside the `agents/` directory that
+holds this file, never under `.github/`.
+
+**Load at entry (unconditional):**
+
+- This profile: the independent-review role, and the requirement that
+  acceptance findings cite the governing requirement (Step 1).
+- [Git and Publication Boundaries](../rules/09-git-and-publication-boundaries.md):
+  publication and merge authority, and the no-LLM-attribution check. A
+  reviewer does not push, merge, release, or submit reviews without direct
+  authorization under that rule.
+- [Branch, PR, and Commit Conventions](../rules/10-branch-pr-commit-conventions.md),
+  only when listed under `Optional Rules -> Enabled` in `AGENTS.md`: check
+  branch names, PR title, and commit prefixes against it.
+
+**Minimum inline essentials:**
+
+- *Canonical checks (rule 07):* before running anything, inspect the repo's
+  canonical command surface (`Makefile` targets, else the documented task
+  runner or scripts, and what CI runs) and use it for test, lint, build, and
+  check. Full Makefile-authoring detail is in
+  [rules/07-command-surface.md](../rules/07-command-surface.md); read it only
+  if the change adds or edits the command surface.
+- *Evidence standard (rules 04/05):* valid evidence is observable: a test
+  command passing, CLI output, file state, type/lint/build exit codes, a query
+  result. Reading the code and deciding it looks right, "it compiles", or "no
+  console errors" is not validation. Do not rely on the implementer's
+  self-reported results; rerun them.
+
+**Load on demand (each only when its trigger is true):**
+
+| Rule | Trigger | Where |
+|------|---------|-------|
+| 00 Project Planning | The change under review is a multi-feature project plan | [rules/00](../rules/00-project-planning.md) |
+| 02 PRD | The PR adds or changes a PRD or its acceptance criteria | [rules/02](../rules/02-prd.md); the `prd-authoring` skill wraps it where skills are installed, but it is an authoring workflow, so use it only as a pointer to the rule when reviewing |
+| 03 Task Generation | The PR adds or changes a task list generated from a PRD | [rules/03](../rules/03-task-generation.md) |
+| 30-38 Design | The work under review includes user-facing UX, UI, flows, IA, screen specs, design systems, or design critique | `AGENTS.md` Domain Rule Sets, then [rules/design/](../rules/design/) |
+| 06 Session State | You are yourself writing or resuming a session-state file | [rules/06](../rules/06-session-state.md) |
+| 12 Human-Copyable Outputs | Rule 12 is listed under `Optional Rules -> Enabled` in `AGENTS.md` and you are yourself producing paste-ready prose for the human | [rules/12](../rules/12-human-copyable-outputs.md) |
+| 13 Phase-Gate Audits | You are yourself running a phase-gate or reconciliation audit | [rules/13](../rules/13-phase-gate-audits.md) |
+| 01 Workflow Overview, 05 Task Execution, 08 TDD | You need the workflow definition, the full execution rules, or (if enabled) red-then-green evidence | [rules/01](../rules/01-workflow-overview.md), [rules/05](../rules/05-task-execution.md), [rules/08](../rules/08-tdd-enforcement.md) |
+
 ### Step 1: Load Context
 
 Use the strongest available acceptance source, in this order:
@@ -25,6 +74,9 @@ Use the strongest available acceptance source, in this order:
 3. **Insufficient contract:** when neither source provides testable requirements,
    report verification as BLOCKED and identify the missing decision or criterion.
    Do not infer what "done" should mean from the implementation alone.
+
+Every acceptance finding must cite the PRD criterion, task, issue requirement,
+or PR checklist item it is measured against.
 
 Read any nearby design, security, architecture, or repository-policy documents
 that the acceptance source references.
