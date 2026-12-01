@@ -49,7 +49,7 @@ ai-rules repo and when vendored as `.ai-rules/`.
 | 00 Project Planning | The change under review is a multi-feature project plan | [rules/00](../rules/00-project-planning.md) |
 | 02 PRD | The PR adds or changes a PRD or its acceptance criteria | [rules/02](../rules/02-prd.md); the `prd-authoring` skill wraps it where skills are installed, but it is an authoring workflow, so use it only as a pointer to the rule when reviewing |
 | 03 Task Generation | The PR adds or changes a task list generated from a PRD | [rules/03](../rules/03-task-generation.md) |
-| 30-38 Design | The diff touches user-facing UX, UI, flows, or screens | `AGENTS.md` Domain Rule Sets, then [rules/design/](../rules/design/) |
+| 30-38 Design | The work under review includes user-facing UX, UI, flows, IA, screen specs, design systems, or design critique | `AGENTS.md` Domain Rule Sets, then [rules/design/](../rules/design/) |
 | 06 Session State | You are yourself writing or resuming a session-state file | [rules/06](../rules/06-session-state.md) |
 | 12 Human-Copyable Outputs | You are yourself producing paste-ready prose for the human | [rules/12](../rules/12-human-copyable-outputs.md) |
 | 13 Phase-Gate Audits | You are yourself running a phase-gate or reconciliation audit | [rules/13](../rules/13-phase-gate-audits.md) |

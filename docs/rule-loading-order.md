@@ -24,7 +24,9 @@ loaded on demand, each with an explicit trigger listed in the profile:
 - `rules/00-project-planning.md`: the change is a multi-feature project plan
 - `rules/02-prd.md`: the PR adds or changes a PRD or its acceptance criteria
 - `rules/03-task-generation.md`: the PR adds or changes a PRD-derived task list
-- `rules/design/30-38`: the diff touches user-facing UX
+- `rules/design/30-38`: the work includes user-facing UX, UI, flows, IA, screen
+  specs, design systems, or design critique (the same conditions as the Domain
+  Rule Sets section of `AGENTS.md`)
 - `rules/06`, `rules/12`, `rules/13`: only when the reviewer itself does that
   activity (session state, paste-ready output, phase-gate audit)
 
