@@ -28,7 +28,11 @@ loaded on demand, each with an explicit trigger listed in the profile:
   specs, design systems, or design critique (the same conditions as the Domain
   Rule Sets section of `AGENTS.md`)
 - `rules/06`, `rules/12`, `rules/13`: only when the reviewer itself does that
-  activity (session state, paste-ready output, phase-gate audit)
+  activity (session state, paste-ready output, phase-gate audit); rule 12 also
+  only when it is enabled
+
+The profile's links are relative to `agents/reviewer.md`. A reviewer that opens
+it through the `.github/agents/reviewer.md` symlink resolves the symlink first.
 
 Authoring agents keep sections 2-3 unchanged.
 
