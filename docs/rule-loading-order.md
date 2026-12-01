@@ -15,7 +15,8 @@ This answers:
 ## 1a. Review route (reviewing a pull request, not authoring one)
 
 Reviewers do not follow sections 2-3. They read `AGENTS.md` only up to its
-"Choose Your Route" section, then `agents/reviewer.md` (Step 0). That loads at
+"Choose Your Route" section (plus its `Optional Rules` lists, to see whether
+rule 10 is enabled), then `agents/reviewer.md` (Step 0). That loads at
 entry: the reviewer profile, `rules/09-git-and-publication-boundaries.md`, and
 `rules/10-branch-pr-commit-conventions.md` when enabled. Everything else is
 loaded on demand, each with an explicit trigger listed in the profile:
