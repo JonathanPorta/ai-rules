@@ -7,6 +7,12 @@
 # extensions and overrides. Explicit checkpoints, failed checks, holds,
 # independent review and publication/deployment limits are kept.
 #
+# The check decides: listed statements are present; no listed superseded phrase
+# appears; no sentence pairs a waiting term with an approval term unless it is
+# on the exact-sentence ALLOW list; no unlisted instruction file exists under
+# the root. It cannot see a stop written with none of those terms; only review
+# of the diff catches that.
+#
 # Usage:
 #   check-workflow-policy.sh [--root DIR]   check the policy text under DIR
 #   check-workflow-policy.sh --self-test    prove the check is not vacuous
@@ -21,6 +27,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SELF="$REPO_ROOT/scripts/check-workflow-policy.sh"
 BASE_REF="${AI_RULES_POLICY_BASE:-7bd8c22}"
 
 # Every instruction entry point that states the workflow policy. A new rule,
@@ -242,6 +249,50 @@ R|templates/tasks.md|Based on <PRD link, issue link or recorded request with its
 N|templates/tasks.md|Generated from [PRD
 EOF
 
+# Generic stop rule. After markdown normalization every file is split into
+# sentences (list items, table rows, headings and code lines are separate;
+# wrapped lines are joined; terminal punctuation is dropped). A sentence that
+# contains both a waiting term (wait, pause, stop, until, before, only after,
+# do not proceed/continue/start/begin, ...) and an approval term (approv*,
+# confirm*, sign-off, acknowledg*, permission, go-ahead, consent, human review,
+# ask the human/user/owner) fails unless FILE and exact sentence are listed in
+# ALLOW. Allowed sentences state kept boundaries or use "approved" only as an
+# adjective.
+read -r -d '' FLAG_AWK <<'EOF' || true
+function flush(   n, a, i, s, l) {
+  if (cur == "") return
+  n = split(cur, a, /[.?!]+ +/)
+  for (i = 1; i <= n; i++) {
+    s = a[i]; gsub(/ +/, " ", s); sub(/[.?!]+$/, "", s); gsub(/^ +| +$/, "", s)
+    if (s == "") continue
+    l = tolower(s)
+    if (match(l, WAIT) && match(l, APPR)) print s
+  }
+  cur = ""
+}
+BEGIN {
+  WAIT = "(^|[^a-z])(wait|waits|waiting|pause|paused|stop|stops|until|before|only after|not until|blocked on|block on|do not (proceed|continue|start|begin)|must not proceed)([^a-z]|$)"
+  APPR = "(approv|confirm|sign(s|ed)?[- ]?off|acknowledg|permission|go-ahead|consent|human review|ask the (human|user|owner))"
+}
+/^[ \t]*```/ { flush(); fence = !fence; next }
+fence { cur = $0; flush(); next }
+{ gsub(/`/, "") }
+/^#/ { flush(); next }
+/^[ \t]*$/ || /^[ \t]*([-*]|[0-9]+\.)[ \t]/ || /^[ \t]*\|/ { flush(); sub(/^[ \t]*([-*]|[0-9]+\.)[ \t]+/, ""); sub(/^[ \t#|]+/, "") }
+{ gsub(/[ \t]+/, " "); if (cur == "") cur = $0; else cur = cur " " $0 }
+END { flush() }
+EOF
+
+read -r -d '' ALLOW <<'EOF' || true
+docs/how-to-use.md|Keep the draft pending until independent review confirms the evidence
+rules/04-validation-first.md|Ask before adding infrastructure outside the approved scope
+rules/05-task-execution.md|If a proposed command, route, schema, dependency or other change would alter the approved scope, behavior or acceptance criteria, get a human decision before making that change
+rules/11-styleguide-overlays.md|If a referenced styleguide is missing and required: true, ask the human before producing style-sensitive prose
+agents/implementer.md|Derive the task list from the approved scope before coding
+.github/agents/implementer-cloud.agent.md|You follow the ai-rules framework while adapting its review gates to a run that cannot pause for conversational approval between steps
+skills/prd-authoring/SKILL.md|Keep proposed scope or acceptance changes separate from approved requirements until the human decides them
+EOF
+
 # ---------------------------------------------------------------- helpers
 
 FAILS=0
@@ -251,6 +302,10 @@ tmp=""
 norm() {
   sed -e 's/\*\*//g' -e 's/`//g' -e 's/^[[:space:]]*>[[:space:]]*//' "$1" |
     tr '\n' ' ' | tr -s ' '
+}
+
+flag_stdin() {
+  sed -e 's/\*\*//g' -e 's/^[[:space:]]*>[[:space:]]*//' | awk "$FLAG_AWK"
 }
 
 report() {
@@ -263,16 +318,19 @@ report() {
 # NAMES[i] / TEXTS[i] hold each scanned file and its normalized text.
 NAMES=()
 TEXTS=()
+FLAGS=()
 
 load_tree() {
   local root="$1" f
   NAMES=()
   TEXTS=()
+  FLAGS=()
   FAILS=0
   for f in "${ENTRY_POINTS[@]}" "${EXEMPT[@]}"; do
     if [[ -f "$root/$f" ]]; then
       NAMES+=("$f")
       TEXTS+=("$(norm "$root/$f")")
+      FLAGS+=("$(flag_stdin < "$root/$f")")
     else
       case " ${EXEMPT[*]} " in
         *" $f "*) ;; # an exempt file may be absent
@@ -283,16 +341,21 @@ load_tree() {
 }
 
 discover_unlisted() {
-  local root="$1" f
-  for f in AGENTS.md README.md docs/*.md rules/*.md agents/*.md templates/*.md \
-    .github/agents/*.md skills/*/SKILL.md skills/*/references/*.md; do
-    # Symlinked profiles (.github/agents/*.md) resolve to a listed file.
-    [[ -f "$root/$f" && ! -L "$root/$f" ]] || continue
+  local root="$1" f found
+  # Globs expand under the selected root, never the caller's directory.
+  # Symlinked profiles (.github/agents/*.md) resolve to a listed file.
+  found="$(cd "$root" && for f in AGENTS.md README.md docs/*.md rules/*.md \
+    agents/*.md templates/*.md .github/agents/*.md skills/*/SKILL.md \
+    skills/*/references/*.md; do
+    if [[ -f "$f" && ! -L "$f" ]]; then echo "$f"; fi
+  done)"
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
     case " ${ENTRY_POINTS[*]} ${EXEMPT[*]} " in
       *" $f "*) ;;
       *) report "unlisted instruction file $f: add it to ENTRY_POINTS (with rows) or EXEMPT" ;;
     esac
-  done
+  done <<< "$found"
 }
 
 # Parsed rows (parallel arrays) and, per row, the index of its file in NAMES
@@ -327,6 +390,35 @@ parse_rows() {
   done <<< "$ROWS"
 }
 
+AF=()
+AS=()
+parse_allow() {
+  local file sentence
+  AF=()
+  AS=()
+  while IFS='|' read -r file sentence; do
+    [[ -n "$file" ]] || continue
+    AF+=("$file")
+    AS+=("$sentence")
+  done <<< "$ALLOW"
+}
+
+# stop_rule INDEX: report flagged sentences of file INDEX not on the allowlist.
+stop_rule() {
+  local i="$1" s a ok
+  while IFS= read -r s; do
+    [[ -n "$s" ]] || continue
+    ok=0
+    for ((a = 0; a < ${#AF[@]}; a++)); do
+      if [[ "${AF[$a]}" == "${NAMES[$i]}" && "${AS[$a]}" == "$s" ]]; then
+        ok=1
+        break
+      fi
+    done
+    [[ "$ok" -eq 1 ]] || report "${NAMES[$i]}: waiting plus approval sentence not allowed: $s"
+  done <<< "${FLAGS[$i]}"
+}
+
 # evaluate [FILE_INDEX]: apply the rows (only those touching FILE_INDEX when
 # given) to TEXTS; failures are counted in FAILS.
 evaluate() {
@@ -352,6 +444,10 @@ evaluate() {
       report "${RF[$r]}: missing ${RK[$r]} statement: ${RP[$r]}"
     fi
   done
+  for ((i = 0; i < ${#NAMES[@]}; i++)); do
+    [[ -z "$only" || "$only" == "$i" ]] || continue
+    stop_rule "$i"
+  done
 }
 
 check_root() {
@@ -359,6 +455,7 @@ check_root() {
   load_tree "$root"
   discover_unlisted "$root"
   parse_rows
+  parse_allow
   evaluate
 }
 
@@ -387,7 +484,7 @@ self_test() {
       : > "$tmp/base/$f"
   done
   rc=0
-  base_out="$(bash "${BASH_SOURCE[0]}" --root "$tmp/base" 2>&1)" || rc=$?
+  base_out="$(bash "$SELF" --root "$tmp/base" 2>&1)" || rc=$?
   n="$(grep -c '^FAIL' <<< "$base_out" || true)"
   if [[ "$rc" -eq 0 || "$n" -eq 0 ]]; then
     echo "SELF-TEST FAIL (i): base files at $BASE_REF passed the contract" >&2
@@ -460,6 +557,66 @@ self_test() {
   [[ "$miss" -eq 0 ]] || return 1
   echo "(iii) restoring any one of $n removed approval stops fails the contract"
 
+  # (iv)/(v) A plain restatement of a stop, in new wording, must be caught.
+  # (iv) is the exact sentence from the re-review; the rest vary the wording.
+  n=0
+  for case_ in \
+    "AGENTS.md|Before implementing any approved task, pause until the human explicitly approves the validation plan." \
+    "rules/05-task-execution.md|Do not continue to the next task until the owner signs off on the parent task." \
+    "agents/validator.md|Hold implementation until the reviewer gives a go-ahead on the test plan." \
+    "README.md|Wait for the human to confirm the phase before starting the next one." \
+    "templates/tasks.md|Work must not proceed without the user's consent on this breakdown." \
+    "docs/overview.md|Only after a human review of the analysis may the PRD be written." \
+    ".github/agents/implementer-cloud.agent.md|Stop and ask the human for permission before editing files."; do
+    file="${case_%%|*}"
+    phrase="${case_#*|}"
+    for ((i = 0; i < total; i++)); do
+      [[ "${NAMES[$i]}" == "$file" ]] || continue
+      saved="${FLAGS[$i]}"
+      FLAGS[i]="$saved"$'\n'"$(printf '%s\n' "$phrase" | flag_stdin)"
+      VERBOSE=0
+      FAILS=0
+      evaluate "$i"
+      VERBOSE=1
+      FLAGS[i]="$saved"
+      if [[ "$FAILS" -eq 0 ]]; then
+        echo "SELF-TEST FAIL (iv/v): '$phrase' appended to $file went undetected" >&2
+        miss=1
+      fi
+      n=$((n + 1))
+    done
+  done
+  [[ "$miss" -eq 0 && "$n" -eq 7 ]] || return 1
+  echo "(iv)/(v) $n restated waiting-plus-approval sentences, including the re-review sentence, fail the contract"
+
+  # (vi) Discovery runs under --root, from the repository and from inside it.
+  mkdir -p "$tmp/tree/rules"
+  printf 'Wait for approval before implementation.\n' > "$tmp/tree/rules/14-new-policy.md"
+  for f in "$REPO_ROOT" "$tmp/tree"; do
+    rc=0
+    base_out="$(cd "$f" && bash "$SELF" --root "$tmp/tree" 2>&1)" || rc=$?
+    if [[ "$rc" -eq 0 ]] || ! grep -qF 'unlisted instruction file rules/14-new-policy.md' <<< "$base_out"; then
+      echo "SELF-TEST FAIL (vi): unlisted file not found with --root when run from $f" >&2
+      return 1
+    fi
+  done
+  echo "(vi) an unlisted rules/14-new-policy.md under --root is found from both directories"
+
+  # (vii) Every allowlisted sentence must still be a flagged sentence on head.
+  for ((r = 0; r < ${#AF[@]}; r++)); do
+    miss=1
+    for ((i = 0; i < total; i++)); do
+      if [[ "${NAMES[$i]}" == "${AF[$r]}" && $'\n'"${FLAGS[$i]}"$'\n' == *$'\n'"${AS[$r]}"$'\n'* ]]; then
+        miss=0
+      fi
+    done
+    if [[ "$miss" -eq 1 ]]; then
+      echo "SELF-TEST FAIL (vii): stale allowlist entry: ${AF[$r]}: ${AS[$r]}" >&2
+      return 1
+    fi
+  done
+  echo "(vii) all ${#AF[@]} allowlisted sentences occur on head"
+
   echo "Workflow policy contract self-test: PASS"
 }
 
@@ -471,7 +628,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --root) ROOT="${2:?--root needs a directory}"; shift 2 ;;
     --self-test) MODE=self-test; shift ;;
-    -h | --help) sed -n '2,19p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h | --help) sed -n '2,30p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -481,6 +638,7 @@ if [[ "$MODE" == self-test ]]; then
   exit $?
 fi
 
+ROOT="$(cd "$ROOT" && pwd)"
 check_root "$ROOT"
 if [[ "$FAILS" -ne 0 ]]; then
   echo "Workflow policy contract: FAIL ($FAILS)" >&2
