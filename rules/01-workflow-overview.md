@@ -64,12 +64,9 @@ For EACH task:
 codebase learnings, and current position so that context loss does not require
 re-exploration. Updated after each parent task and after any human decision.
 
-**Reconciliation audits:** After every two completed parent tasks, and again
-before claiming feature completion, the AI runs a reconciliation audit comparing
-implementation against the recorded requirements, task list, session state
-and any applicable design or spec documents. Resolve blockers and major
-discrepancies before advancing the phase. Independent tasks in the current
-phase can continue under the sequence rule in [05-task-execution.md](05-task-execution.md).
+**Completion verification:** Before claiming feature completion, the AI runs
+the completion check in [05-task-execution.md](05-task-execution.md). Independent
+tasks in the current phase can continue under the sequence rule in that file.
 
 ### Phase 4: Feature Verification
 
