@@ -101,9 +101,10 @@ For each formal acceptance criterion or explicit issue/PR requirement:
 2. **Run the relevant tests** and capture output.
 3. **Execute manual checks** (CLI commands, file state checks, type checks,
    lint checks) defined by the validation plan or required by the change.
-4. **Check for regressions.** Reuse the full-suite pass or CI run for the same
-   tree. Without one, run the full suite once. After a failure, rerun the
-   failing steps first, then the full suite once.
+4. **Check for regressions.** Reuse a passing run of the full test suite on the
+   same tree, local or in required CI. A CI job that passed without running the
+   full test suite is not that evidence. Without one, run the full suite once.
+   After a failure, rerun the failing steps first, then the full suite once.
 5. **Inspect scope and safety boundaries:** look for unrelated changes, silent
    requirement changes, dependency or schema drift, debug output, secrets, and
    publication actions outside the assigned task.

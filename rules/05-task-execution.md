@@ -134,8 +134,8 @@ After escalation, only independent work may continue under the sequence rule
 above. Unresolved failures still block integration.
 
 After a failure, rerun the failing steps first, then run the full suite once.
-Reuse a full-suite pass for the same tree (the same commit or an identical
-tree). See [13-phase-gate-audits.md](13-phase-gate-audits.md).
+Reuse a passing full-suite run for the same tree (the same commit or an
+identical tree). See [13-phase-gate-audits.md](13-phase-gate-audits.md).
 
 ## Code Quality
 
@@ -159,8 +159,10 @@ When all tasks are checked off:
 Execute the project's complete validation suite using the repository's canonical
 command surface when it exists (see [07-command-surface.md](07-command-surface.md)).
 Run the full test suite once, on the tree you submit for review. Run it locally
-only where required CI will not run it on that same tree. Otherwise cite the CI
-run on that tree as the evidence. Push one head per fix round.
+only where required CI will not run the full test suite on that same tree.
+Otherwise cite the passing CI run on that tree as the evidence. A CI job that
+did not run the full test suite is not that evidence. The other checks below
+stay separate. Push one head per fix round.
 - Full test suite (once, as above)
 - Linter
 - Type checker (if applicable)

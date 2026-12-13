@@ -99,8 +99,9 @@ and pause dependent work until the human resolves them.
    capture observable results.
 7. **Run the full relevant gate once.** Use the Makefile or equivalent canonical
    command surface. Run the whole project suite once, on the tree you submit
-   for review. Where required CI runs it on that same tree, cite the CI run
-   instead. After a failure, rerun the failing steps first, then the full
+   for review. Where required CI runs the full test suite on that same tree
+   and passes, cite that run instead; a CI job that did not run it does not
+   count. After a failure, rerun the failing steps first, then the full
    suite once. Push one head per fix round.
 8. **Inspect the final diff.** Check for unrelated changes, generated noise,
    secrets, debug output, attribution text, and scope drift.
