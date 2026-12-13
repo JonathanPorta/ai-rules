@@ -44,7 +44,10 @@ holds this file, never under `.github/`.
   command passing, CLI output, file state, type/lint/build exit codes, a query
   result. Reading the code and deciding it looks right, "it compiles", or "no
   console errors" is not validation. Do not rely on the implementer's
-  self-reported results; rerun them.
+  self-reported results. Rerun safe checks independently. For
+  [secret management](../rules/07-command-surface.md#secret-management)
+  use fixtures and redacted evidence. Never repeat live provisioning,
+  rotation or revocation to verify a change.
 
 **Load on demand (each only when its trigger is true):**
 
