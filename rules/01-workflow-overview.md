@@ -20,8 +20,9 @@ Before starting, determine the scope of the work:
 - **Single feature** (one feature, bug fix, improvement): Proceed directly to
   Phase 1 below.
 
-Use the simplest plan that covers the work. Reuse an existing task, issue
-or PRD when it already states the outcome and acceptance criteria.
+Use the simplest plan that covers the work. If a task, issue or recorded
+request already defines the outcome and acceptance criteria, start at Phase 2
+unless the applicable workflow requires a PRD. Reuse existing artifacts.
 
 ## Phases
 
@@ -64,8 +65,10 @@ re-exploration. Updated after each parent task and after any human decision.
 
 **Reconciliation audits:** After every two completed parent tasks, and again
 before claiming feature completion, the AI runs a reconciliation audit comparing
-implementation vs PRD, task list, session state, and any applicable design/spec
-documents. Any blocker or major discrepancy must be resolved before continuing.
+implementation against the recorded requirements, task list, session state
+and any applicable design or spec documents. Resolve blockers and major
+discrepancies before advancing the phase. Independent tasks in the current
+phase can continue under the sequence rule in [05-task-execution.md](05-task-execution.md).
 
 ### Phase 4: Feature Verification
 

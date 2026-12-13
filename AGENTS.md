@@ -95,9 +95,9 @@ a rule from Available to Enabled to turn it on, or vice versa.
 7. **Scope is sacred.** Do not add, remove, or modify acceptance criteria without
    human approval. Record in-scope implementation steps and flag scope changes.
 
-8. **Plan scales to scope.** Single feature? Go straight to PRD. Multi-feature
-   project? Start with a phased project plan. Don't force heavyweight process on
-   simple work, and don't skip planning on complex work.
+8. **Plan scales to scope.** Reuse a clear issue or recorded request for simple
+   work. Use a PRD when the workflow requires one. Start multi-feature projects
+   with a phased project plan.
 
 9. **Preserve what you learn.** Maintain a session state file so that context
    loss — from compaction, session end, or conversation switch — does not mean

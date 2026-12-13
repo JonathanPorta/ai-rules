@@ -5,7 +5,8 @@
 1. Read `AGENTS.md`.
 2. Start with `rules/02-prd.md` for a single feature, or
    `rules/00-project-planning.md` for multi-feature work.
-3. Generate a PRD with clear acceptance criteria.
+3. Use a PRD, issue or recorded request with clear acceptance criteria.
+   Create the PRD when the workflow requires one.
 4. Generate tasks.
 5. Define validation before implementation.
 6. Implement, run the checks and provide evidence for independent review.
@@ -41,9 +42,9 @@ source.
 3. Let the agent choose the lightweight lane only for narrow, unambiguous work
    without API, schema, dependency, security, architecture, migration, or
    deployment changes.
-4. Require the full PRD/task/session workflow for larger work. If those approved
-   artifacts do not exist, the cloud agent should leave a draft explanation
-   rather than inventing approval.
+4. Use the full PRD, task and session workflow for larger work. Derive missing
+   artifacts from the approved assignment. Record unresolved scope or
+   acceptance decisions in the draft and pause only the work that depends on them.
 5. Keep the draft pending until independent review confirms the evidence.
    Use the existing repository process for acceptance and merge. A separate
    human checkpoint applies only when explicitly required.

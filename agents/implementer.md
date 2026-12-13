@@ -22,7 +22,8 @@ development. Derive the task list from the approved scope before coding.
 
 ### Phase 2: Validation-First Implementation (rules/04-validation-first.md, rules/05-task-execution.md)
 
-For EACH task, in order:
+Follow the sequence and independence rules in rules/05-task-execution.md.
+For each task:
 
 1. **Write a validation plan** before touching any implementation file
    (rules/04-validation-first.md).
@@ -41,6 +42,7 @@ For EACH task, in order:
 7. **On any-fail:** fix, re-run ALL validation steps, report updated table.
 8. **Three-strike escalation:** after three failures, pause retries and seek
    independent diagnosis with the attempts, output, theory, and options.
+   Keep affected work blocked and proceed only with independent tasks.
 
 ### Phase 3: Completion (rules/05-task-execution.md)
 
@@ -57,7 +59,8 @@ When all tasks are done:
 
 - Maintain `tasks/session-state-<feature-name>.md` throughout implementation.
 - Update after each parent task and after any human decision.
-- On resume, read session state FIRST, then task file, then PRD, then code.
+- On resume, read session state, the task file, the cited PRD, issue or
+  recorded request, and then the code.
 
 ## Rules You Enforce
 

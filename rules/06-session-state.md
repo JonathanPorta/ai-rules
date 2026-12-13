@@ -109,7 +109,7 @@ BEFORE reading any code. This tells you:
 When resuming work, read files in this order:
 1. `session-state-<feature>.md` — where you are, what you know
 2. `tasks-<feature>.md` — what's done, what's left
-3. `prd-<feature>.md` — the acceptance criteria and codebase analysis
+3. The PRD, issue or recorded request cited in the task list and any codebase analysis
 4. Only THEN start reading implementation files
 
 ## Rules

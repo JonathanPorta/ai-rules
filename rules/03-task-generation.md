@@ -2,7 +2,10 @@
 
 ## Trigger
 
-An approved PRD or an explicit request with clear acceptance criteria.
+A PRD, assigned issue or explicit request with clear acceptance criteria.
+Record the actual source in the task list. Link the PRD or issue when available.
+For a request without a link, record the outcome and criteria in the task list
+so the next session can recover them.
 
 ## Process
 
@@ -30,7 +33,7 @@ The generated task list MUST follow this structure:
 ```markdown
 # Tasks: <Feature Name>
 
-> Generated from [PRD: <Feature Name>](prd-<feature-name>.md)
+> Based on <PRD link, issue link or recorded request with its acceptance criteria>
 
 ## Acceptance Criteria Traceability
 

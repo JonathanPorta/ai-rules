@@ -2,8 +2,10 @@
 
 ## Sequence
 
-Execute tasks in order. Do not skip ahead. Do not parallelize tasks unless they
-are explicitly marked as independent and have no shared file modifications.
+Execute tasks in order by default. After escalating a blocker, keep the
+affected task open and its dependents blocked. Record the blocker and continue
+only tasks that are explicitly independent and share no file changes with the
+blocked work. Apply the same independence check before parallelizing tasks.
 
 ## Per-Task Checklist
 
@@ -48,7 +50,8 @@ When picking up a feature after a break or context loss, read files in this
 order:
 1. `session-state-<feature>.md` — where you are, what you know
 2. `tasks-<feature>.md` — what's done, what's left
-3. `prd-<feature>.md` — acceptance criteria and codebase analysis
+3. The requirements cited in the task list (PRD, issue or recorded request)
+   and any applicable codebase analysis
 4. Only then start reading implementation files
 
 ### Task file is source of truth
@@ -57,7 +60,7 @@ file is the canonical record of context. Keep both accurate.
 
 ### Reconciliation audit cadence
 After every two completed parent tasks, run a reconciliation audit comparing:
-- implementation vs PRD,
+- implementation vs the PRD, issue or recorded request cited in the task list,
 - implementation vs task file,
 - task file vs session state,
 - and implementation vs any applicable design/spec documents.
@@ -86,7 +89,7 @@ Use this format:
 > - Options:
 >   A) Approve and proceed
 >   B) Add/adjust tasks first
->   C) Revisit the PRD"
+>   C) Revisit the requirements"
 
 Minor refactors that do not change scope may proceed, but they should still be
 noted in the task file or session state when they materially affect review.
@@ -134,8 +137,10 @@ exists) to catch regressions:
 [project test command]
 ```
 
-If new test failures appear that were not present before your changes, fix them
-before proceeding. These count as validation failures for the current task.
+Treat new test failures as validation failures for the current task. Fix them
+and rerun validation before completing that task or starting dependent work.
+After escalation, only independent work may continue under the sequence rule
+above. Unresolved failures still block integration.
 
 ## Code Quality
 
@@ -178,7 +183,7 @@ command surface when it exists (see [07-command-surface.md](07-command-surface.m
 ### 3. Run a reconciliation audit
 
 Before declaring the feature complete, compare:
-- implementation vs PRD,
+- implementation vs the PRD, issue or recorded request cited in the task list,
 - implementation vs task file,
 - task file vs session state,
 - and implementation vs any applicable design/spec documents.

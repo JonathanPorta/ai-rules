@@ -8,7 +8,7 @@ The audit exists to catch drift between:
 
 - the active AI rules
 - project specs
-- PRDs
+- applicable PRDs, issues or recorded requests
 - phase documents
 - task lists
 - state documents
@@ -40,7 +40,7 @@ Before proceeding, re-review:
 
 - the active AI rules
 - project specs
-- PRD
+- the PRD, issue or recorded request that defines acceptance
 - phase documents
 - task lists
 - state documents
