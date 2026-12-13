@@ -26,7 +26,12 @@ or clear a failed check.
 ## Evidence
 
 When a change or a failure makes earlier evidence unreliable, recheck the
-affected evidence. Do not recheck everything.
+affected evidence. That is not a reason to repeat a full reconciliation.
+
+This does not shorten any required check. After a fix, rerun the validation
+steps that [04-validation-first.md](04-validation-first.md) and
+[05-task-execution.md](05-task-execution.md) require, and run the completion
+checks they define.
 
 Reuse evidence that is still valid for the current revision.
 
