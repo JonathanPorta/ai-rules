@@ -51,7 +51,9 @@ For each task:
 
 When all tasks are done:
 
-1. Run the full project validation suite (tests, linter, type checker, build).
+1. Run the full project validation suite (tests, linter, type checker, build)
+   once, on the tree you submit for review. Where required CI runs it on that
+   same tree, cite the CI run instead.
 2. Present an **Acceptance Criteria Verification** table mapping each AC to
    evidence and status.
 3. List any discovered follow-up items.
