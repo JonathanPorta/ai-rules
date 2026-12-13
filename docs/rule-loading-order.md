@@ -28,7 +28,7 @@ loaded on demand, each with an explicit trigger listed in the profile:
   specs, design systems, or design critique (the same conditions as the Domain
   Rule Sets section of `AGENTS.md`)
 - `rules/06`, `rules/12`, `rules/13`: only when the reviewer itself does that
-  activity (session state, paste-ready output, phase-gate audit); rule 12 also
+  activity (session state, paste-ready output, task, feature or phase-exit verification); rule 12 also
   only when it is enabled
 
 The profile's links are relative to `agents/reviewer.md`. A reviewer that opens

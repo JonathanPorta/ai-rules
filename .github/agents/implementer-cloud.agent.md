@@ -119,8 +119,8 @@ cloud adaptations:
 
 1. Keep the work within the assigned scope and acceptance criteria.
 2. Record the validation review mode and any explicit checkpoints.
-3. Preserve all validation-first, preflight-ledger, reconciliation-audit,
-   three-strike, scope, and session-state requirements.
+3. Preserve all validation-first, preflight-ledger,
+   completion-verification, three-strike, scope, and session-state requirements.
 4. Use the same independent review process as the lightweight lane. Record
    any outstanding findings or pending review in the draft.
 5. Leave the pull request as a draft. Never merge it or perform later

@@ -210,7 +210,7 @@ preserves the applicable constraints, it is a skill.
     10-branch-pr-commit-conventions.md    # (Optional) git naming conventions
     11-styleguide-overlays.md             # (Optional) private writing-style overlays
     12-human-copyable-outputs.md          # (Optional, enabled by default) draft-only /tmp/ai-* outputs; authorized publication follows Rule 09
-    13-phase-gate-audits.md               # Audit before phase transitions and PR descriptions
+    13-phase-gate-audits.md               # Verify at task, feature and phase exits
     design/
       30-design-principles.md      # Design principles for coherent user-facing work
       31-ux-brief-and-intent.md    # User, job, emotional goal, constraints, success

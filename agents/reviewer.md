@@ -68,7 +68,7 @@ holds this file, never under `.github/`.
 | 30-38 Design | The work under review includes user-facing UX, UI, flows, IA, screen specs, design systems, or design critique | `AGENTS.md` Domain Rule Sets, then [rules/design/](../rules/design/) |
 | 06 Session State | You are yourself writing or resuming a session-state file | [rules/06](../rules/06-session-state.md) |
 | 12 Human-Copyable Outputs | Rule 12 is listed under `Optional Rules -> Enabled` in `AGENTS.md` and you are yourself producing paste-ready prose for the human | [rules/12](../rules/12-human-copyable-outputs.md) |
-| 13 Phase-Gate Audits | You are yourself running a phase-gate or reconciliation audit | [rules/13](../rules/13-phase-gate-audits.md) |
+| 13 Phase-Gate Audits | You are yourself verifying a task, feature or phase exit | [rules/13](../rules/13-phase-gate-audits.md) |
 | 01 Workflow Overview, 05 Task Execution, 08 TDD | You need the workflow definition, the full execution rules, or (if enabled) red-then-green evidence | [rules/01](../rules/01-workflow-overview.md), [rules/05](../rules/05-task-execution.md), [rules/08](../rules/08-tdd-enforcement.md) |
 
 ### Step 1: Load Context

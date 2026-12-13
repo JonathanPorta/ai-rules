@@ -58,15 +58,6 @@ order:
 The task markdown file is the canonical record of progress. The session state
 file is the canonical record of context. Keep both accurate.
 
-### Reconciliation audit cadence
-After every two completed parent tasks, run a reconciliation audit comparing:
-- implementation vs the PRD, issue or recorded request cited in the task list,
-- implementation vs task file,
-- task file vs session state,
-- and implementation vs any applicable design/spec documents.
-
-This is in addition to the final reconciliation audit in the Completion section.
-
 ## Scope Discipline
 
 ### No silent additions
@@ -180,19 +171,13 @@ command surface when it exists (see [07-command-surface.md](07-command-surface.m
 | AC-3 | Changes persist across page reloads  | Integration test confirms DB write    | MET    |
 ```
 
-### 3. Run a reconciliation audit
+### 3. Verify completion
 
-Before declaring the feature complete, compare:
-- implementation vs the PRD, issue or recorded request cited in the task list,
-- implementation vs task file,
-- task file vs session state,
-- and implementation vs any applicable design/spec documents.
-
-Classify findings as:
-- **blocker** — must be fixed before completion,
-- **major** — must be surfaced and resolved before completion,
-- **minor** — can be logged as follow-up work,
-- **info** — no action required.
+Before declaring the feature complete, confirm that the work matches the
+acceptance criteria, what was actually verified and how, that nothing listed
+as done is not done, and that any decision or scope change is recorded. See
+[13-phase-gate-audits.md](13-phase-gate-audits.md). Fix anything that blocks
+completion. Log minor findings as follow-up work.
 
 ### 4. List any discovered issues or follow-up work
 

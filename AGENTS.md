@@ -35,7 +35,7 @@ These rules are mandatory for all feature work. Read all of them before starting
 6. [Session State](rules/06-session-state.md) — Persisting context across sessions
 7. [Command Surface](rules/07-command-surface.md) — Use Makefile as the canonical command surface
 8. [Git and Publication Boundaries](rules/09-git-and-publication-boundaries.md) — Remote mutation is local-only by default and allowed within explicit human authorization
-9. [Phase-Gate Audits](rules/13-phase-gate-audits.md) — Audit before phase transitions, marking work done, generating PR descriptions
+9. [Phase-Gate Audits](rules/13-phase-gate-audits.md) — Verify at task completion, feature completion and genuine phase exits; recheck only evidence that became unreliable
 
 ## Domain Rule Sets
 
