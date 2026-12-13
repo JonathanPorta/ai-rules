@@ -15,7 +15,10 @@ Follow these rules exactly:
 1. **Determine scope** (rules/00-project-planning.md, rules/01-workflow-overview.md).
    - If the request involves multiple features or workstreams, produce a
      **Project Brief** and **Phased Plan** before any PRDs.
-   - If it is a single feature, go straight to step 2.
+   - If it is a single feature, go straight to step 2. A task, issue or recorded
+     request that already defines the outcome and acceptance criteria starts at
+     task decomposition (Phase 2) unless the applicable workflow requires a PRD;
+     hand it to the implementer instead of writing a PRD.
 
 2. **Explore the codebase** (rules/02-prd.md).
    - Read the relevant files and directories. List what you actually read.

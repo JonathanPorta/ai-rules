@@ -20,9 +20,10 @@ Before starting, determine the scope of the work:
 - **Single feature** (one feature, bug fix, improvement): Proceed directly to
   Phase 1 below.
 
-Use the simplest plan that covers the work. If a task, issue or recorded
-request already defines the outcome and acceptance criteria, start at Phase 2
-unless the applicable workflow requires a PRD. Reuse existing artifacts.
+Use the simplest plan that covers the work. A task, issue or recorded request
+that already defines the outcome and acceptance criteria starts at task
+decomposition (Phase 2) unless the applicable workflow requires a PRD. Reuse
+existing artifacts.
 
 ## Phases
 

@@ -3,11 +3,13 @@
 ## For engineering work
 
 1. Read `AGENTS.md`.
-2. Start with `rules/02-prd.md` for a single feature, or
-   `rules/00-project-planning.md` for multi-feature work.
-3. Use a PRD, issue or recorded request with clear acceptance criteria.
-   Create the PRD when the workflow requires one.
-4. Generate tasks.
+2. Start with `rules/00-project-planning.md` for multi-feature work. For a
+   single feature, a task, issue or recorded request that already defines the
+   outcome and acceptance criteria starts at task decomposition (Phase 2)
+   unless the applicable workflow requires a PRD. Otherwise start with
+   `rules/02-prd.md`.
+3. Use the PRD, issue or recorded request as the source of acceptance criteria.
+4. Generate tasks (`rules/03-task-generation.md`).
 5. Define validation before implementation.
 6. Implement, run the checks and provide evidence for independent review.
 7. Preserve session state as work progresses.

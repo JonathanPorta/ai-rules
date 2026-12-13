@@ -130,7 +130,7 @@ enforce separation of planning, validation, implementation, and review.
 | Agent | Tools | Purpose |
 |-------|-------|---------|
 | [planner](agents/planner.md) | read, search | Explores the codebase, produces analysis, and generates PRDs with acceptance criteria. Does not write code. |
-| [implementer](agents/implementer.md) | read, search, edit, execute | Decomposes approved PRDs into tasks and implements them using validation-first development. |
+| [implementer](agents/implementer.md) | read, search, edit, execute | Decomposes approved requirements (a PRD, issue or recorded request) into tasks and implements them using validation-first development. |
 | [validator](agents/validator.md) | read, search, edit, execute | Writes validation plans and test cases before implementation, then executes them to verify task completion. |
 | [reviewer](agents/reviewer.md) | read, search, execute | Reviews completed work against acceptance criteria and produces verification evidence tables. |
 
@@ -264,8 +264,10 @@ preserves the applicable constraints, it is a skill.
 
 ### Single Feature Workflow
 
-Start with the requested outcome and relevant code. Record acceptance criteria,
-break the work into tasks, plan validation, implement and run the checks. Use
+Start with the requested outcome and relevant code. A task, issue or recorded
+request that already defines the outcome and acceptance criteria starts at
+task decomposition (Phase 2) unless the applicable workflow requires a PRD.
+Otherwise record acceptance criteria in a PRD. Break the work into tasks, plan validation, implement and run the checks. Use
 the existing independent review to verify the result against the criteria.
 The default validation mode is `auto-proceed`. Use `required` for a checkpoint
 the user or applicable policy explicitly calls for.
@@ -297,7 +299,8 @@ understand the flow and state model that screen belongs to.**
 
 | Work Type | Start Here |
 |-----------|------------|
-| Single feature implementation | `rules/02-prd.md` |
+| Single feature needing a PRD | `rules/02-prd.md` |
+| Single feature with criteria already defined | `rules/03-task-generation.md` |
 | Multi-feature initiative | `rules/00-project-planning.md` |
 | User-facing product or UX work | `rules/design/31-ux-brief-and-intent.md` |
 | Critique of an existing app or screen set | `templates/design/visual-audit-template.md` |
