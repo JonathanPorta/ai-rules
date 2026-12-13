@@ -2,11 +2,11 @@
 
 ## Trigger
 
-An approved PRD with finalized acceptance criteria.
+An approved PRD or an explicit request with clear acceptance criteria.
 
 ## Process
 
-1. **Read the PRD acceptance criteria.** Every task must trace back to at least
+1. **Read the acceptance criteria.** Every task must trace back to at least
    one acceptance criterion. If a task does not serve an AC, it must justify its
    inclusion (infrastructure, testing setup, refactoring prerequisite, etc.).
 
@@ -14,12 +14,9 @@ An approved PRD with finalized acceptance criteria.
    test infrastructure that will be used or modified. Do not guess file paths.
    Read and confirm they exist.
 
-3. **Generate parent tasks.** Present them to the human for review. Include the
-   AC mapping. Wait for confirmation before proceeding.
-
-   > "I have generated the high-level tasks based on your approved PRD. Please
-   > review the breakdown and AC mapping. Respond with 'Go' to proceed to
-   > detailed sub-tasks, or suggest changes."
+3. **Generate parent tasks.** Check the AC mapping for coverage and scope.
+   Continue to sub-tasks unless the breakdown reveals a missing decision or
+   the user requested a checkpoint.
 
 4. **Generate sub-tasks with validation criteria.** Each parent task gets a
    "Validates when" block defining observable proof of completion.

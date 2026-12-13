@@ -65,20 +65,13 @@ Before implementation begins, complete this ledger for the current task:
 
 Implementation MUST NOT begin until every yes/no item is `yes`.
 
-### Step 2: Present for Review (Optional Gate)
+### Step 2: Honor requested review
 
-Present the validation plan to the human unless session state explicitly
-records `Validation Review Mode: auto-proceed`. Skip to Step 3 only when that
-value is already recorded in session state.
-
-To opt into auto-proceed, the human says something like:
-- "Auto-proceed on validation plans"
-- "Skip validation review, I trust you"
-- "Go ahead without checking with me on each task"
-
-When the human opts in, update session state to
-`Validation Review Mode: auto-proceed` before skipping future per-task review.
-The default is to present and wait. When in doubt, present.
+Default to `Validation Review Mode: auto-proceed`. Keep the validation plan
+available for inspection and continue. Use `required` when the human or an
+applicable policy specifically requires plan review. Record the source and
+scope of that checkpoint and wait for it before the affected implementation.
+Both modes require the same validation evidence.
 
 ### Step 3: Write Tests First (When Applicable)
 
@@ -89,10 +82,9 @@ If the validation involves automated tests:
 3. Confirm they fail for the right reasons (not due to syntax errors or import
    issues — they should fail because the functionality does not exist yet).
 
-If the project has no test infrastructure, flag this:
-
-> "No test runner is configured in this project. Should I set one up before
-> proceeding, or should validation be manual-only for this feature?"
+If the project has no test infrastructure, document the gap and use an
+available, reproducible check. Ask before adding infrastructure outside
+the approved scope. Keep any missing required test open.
 
 ### Step 4: Implement
 
@@ -136,23 +128,16 @@ Proceed to the next task.
 4. Only mark complete when all checks pass.
 
 **Cannot validate:**
-If a validation step cannot be executed in the current environment (e.g.,
-requires a running server, external service, or browser):
-
-> "Cannot validate: [step description]. Reason: [why]. Human verification
-> required for this step."
-
-Do not mark the task complete until the human acknowledges the unverifiable step.
+Try an authorized alternative that proves the same requirement. If the
+required evidence remains unavailable, record what is missing and why.
+Keep the task open. An acknowledgment alone cannot satisfy a check.
 
 **Three-strike escalation:**
-If a task fails validation three times, stop and escalate to the human:
-
-1. What you tried (all three attempts).
-2. What failed and error output.
-3. Your best theory on why.
-4. Suggested next steps.
-
-Do not continue attempting. Wait for guidance.
+After three failed attempts, stop repeating the fix. Record the attempts,
+error output, likely cause and next options. Seek an independent diagnosis
+before another attempt. Take unresolved policy, scope or authorization
+decisions to the human. Keep affected work blocked and continue independent
+tasks where possible.
 
 ## What Counts as Validation
 

@@ -1,9 +1,9 @@
 # ai-rules
 
-Structured rules for AI-assisted development. Forces codebase understanding,
-acceptance criteria, validation-before-implementation, and human gates at
-critical decision points. Includes a first-class design domain for user-facing
-UX/UI work.
+**Humans approve policy, automation enforces policy, and independent reviewers review implementation.**
+
+These rules cover planning, validation and independent review for engineering
+and design work. Reuse decisions that already cover the requested outcome.
 
 ## The Problem
 
@@ -20,11 +20,11 @@ error handling, and produce screens that look polished but fall apart in real us
 
 A set of mandatory rules that enforce:
 
-1. **Codebase analysis before proposals** — AI must document its understanding and get human confirmation
-2. **Human-approved acceptance criteria** before any code is written
+1. **Codebase analysis before proposals** — document constraints and resolve material unknowns
+2. **Testable acceptance criteria** derived from the approved scope
 3. **AI-generated validation steps** before each task is implemented
 4. **Observable proof** of task completion (not self-assessment)
-5. **Human gates** at critical decision points
+5. **Independent review** of the implementation against those criteria
 6. **Phased project planning** for multi-feature initiatives
 7. **Session state persistence** so context loss doesn't mean knowledge loss
 8. **Design workflow discipline** for user-facing UX/UI work: intent, journeys, states, trust, hierarchy, and critique
@@ -124,7 +124,7 @@ Stub bodies live in `templates/platform-stubs/`. To add a platform, edit
 ## Role-Based Agents
 
 The `agents/` directory contains four complementary agent definitions that
-mirror the workflow's human gates. Each role has scoped tool access to
+separate implementation from its verification. Each role has scoped tool access to
 enforce separation of planning, validation, implementation, and review.
 
 | Agent | Tools | Purpose |
@@ -144,7 +144,7 @@ These agents divide the ai-rules workflow into distinct roles with appropriate
 tool access:
 
 - **planner** handles Phases 1–2 (PRD and task generation). Limited to read-only
-  tools to enforce human gates before any code is written.
+  tools so planning stays separate from implementation.
 - **validator** handles the validation-first discipline from Phase 3. Writes
   validation plans, creates failing tests (red phase), and runs all validation
   checks after implementation (green phase). Can write test files but not
@@ -171,7 +171,7 @@ one of them into a junk drawer.
   (Claude Code, Windsurf, Copilot) auto-discover these by their
   `description` field; reference-only platforms (Cursor, Amp) point at
   `.ai-rules/skills/` from their stub. Skills wrap rules with a trigger
-  shape and hard gates; they do not duplicate rule content.
+  shape and explicit checkpoints; they do not duplicate rule content.
 - **`hooks/`** *(reserved, not used yet)* — event-triggered enforcement
   that runs in the harness rather than the model.
 - **`mcp/`** *(reserved, not used yet)* — external tool/integration
@@ -179,7 +179,7 @@ one of them into a junk drawer.
 
 Decision rule: if it is always-on, it is a rule. If it is a role with
 scoped tools, it is an agent. If it is a request-triggered workflow that
-preserves human gates, it is a skill.
+preserves the applicable constraints, it is a skill.
 
 ## Structure
 
@@ -198,7 +198,7 @@ preserves human gates, it is a skill.
       design-example.md            # Example of the design rules in practice
   rules/
     00-project-planning.md         # Phased planning for multi-feature projects
-    01-workflow-overview.md        # End-to-end process with human gates
+    01-workflow-overview.md        # Decision boundaries and independent review
     02-prd.md                      # Codebase analysis, PRD generation, acceptance criteria
     03-task-generation.md          # Task decomposition with validation criteria
     04-validation-first.md         # Write validation before implementation
@@ -264,30 +264,18 @@ preserves human gates, it is a skill.
 
 ### Single Feature Workflow
 
-```text
-Feature Request
-  → Codebase Analysis (AI writes, human reviews)     ← GATE
-  → PRD with Acceptance Criteria (human approves)    ← GATE
-  → Task Decomposition (human confirms parent tasks) ← GATE
-  → For each task:
-      → Validation plan (AI writes before coding)
-      → Implementation
-      → Validation execution (pass/fail reported)
-  → Feature Verification (human confirms ACs met)    ← GATE
-```
+Start with the requested outcome and relevant code. Record acceptance criteria,
+break the work into tasks, plan validation, implement and run the checks. Use
+the existing independent review to verify the result against the criteria.
+The default validation mode is `auto-proceed`. Use `required` for a checkpoint
+the user or applicable policy explicitly calls for.
 
 ### Multi-Feature Project Workflow
 
-```text
-Project Vision
-  → Project Brief (human approves)                   ← GATE
-  → Phased Plan with Dependencies (human approves)  ← GATE
-  → Phase PRDs (human approves each)                ← GATE
-  → Phase Task Lists (human confirms parent tasks)  ← GATE
-  → Implementation + Validation per task
-  → Phase Verification                               ← GATE
-  → Next Phase
-```
+Record the brief, phases, dependencies and exit criteria. Apply the feature
+workflow within each phase. Use evidence and independent review to decide
+whether the phase meets its exit criteria. Reopen a human decision only if
+the scope, intended outcome or policy needs to change.
 
 ### Design Workflow
 
@@ -326,12 +314,12 @@ understand the flow and state model that screen belongs to.**
 
 | | Acceptance Criteria | Validation Criteria | Exit Criteria |
 |---|---|---|---|
-| **Owner** | Human | AI | Human + AI |
+| **Owner** | Human sets the outcome | Implementer | Independent reviewer verifies the outcome |
 | **Scope** | Feature-level | Task-level | Phase-level |
 | **When defined** | PRD phase | Pre-implementation | Project planning |
 | **What it answers** | "What does done mean?" | "How do we prove this task got us there?" | "What must be true to move to the next phase?" |
-| **Approval** | Required before any work | Human reviews if desired | Required before next phase |
-| **Mutability** | Only with human approval | AI refines as needed | Only with human approval |
+| **Evidence** | User request or approved scope | Recorded check results | Independent review of exit criteria |
+| **Changes** | Ask before changing the outcome | Refine checks within scope | Ask before changing the exit criteria |
 
 ## Optional Rules
 

@@ -12,20 +12,12 @@ When a human provides a feature request, bug report, or improvement idea.
 2. **Explore the codebase and produce a Codebase Analysis.** Before writing
    anything, read the relevant parts of the project. Produce a structured
    **Codebase Analysis** artifact (see format below) documenting what you found.
-   Present it to the human and ask:
+   Verify the analysis against the code. Identify any assumptions that change
+   the requested outcome.
 
-   > "Here is my understanding of the relevant codebase. Are there any
-   > misunderstandings or areas I missed before I proceed?"
-
-   **Wait for the human to confirm the analysis is accurate.** ← GATE
-
-   This is the highest-leverage checkpoint in the entire workflow. Every
-   downstream artifact depends on the AI's understanding of the codebase being
-   correct. A misunderstanding caught here saves hours of wasted implementation.
-
-3. **Ask clarifying questions.** Present 3-8 questions with lettered options
-   (A/B/C/D) for quick response. Always include an open-ended option per question.
-   Wait for answers before proceeding.
+3. **Resolve open decisions.** Check existing requirements and decisions first.
+   Ask only the questions that remain material to scope or acceptance. For
+   those decisions, offer concrete options and wait on the dependent work.
 
    Example format:
    ```
@@ -44,19 +36,14 @@ When a human provides a feature request, bug report, or improvement idea.
 
 4. **Generate the PRD** using the structure below.
 
-5. **Present acceptance criteria separately** and explicitly ask:
-
-   > "Do these acceptance criteria fully capture what 'done' means for this
-   > feature? Please modify, add, or remove criteria before I proceed."
-
-6. **Wait for approval.** Do not proceed to task generation until the human
-   explicitly approves the acceptance criteria.
+5. **Map the acceptance criteria to the requested outcomes.** Reuse approved
+   criteria. Seek a decision before adding or changing requirements. When
+   asked only for a PRD, deliver that document and stop there.
 
 ## Codebase Analysis Format
 
 The codebase analysis is a mandatory artifact produced BEFORE the PRD. It is
-embedded in the PRD's "Codebase Analysis" section and also presented standalone
-for human review.
+embedded in the PRD's "Codebase Analysis" section.
 
 ```markdown
 ## Codebase Analysis: <Feature Area>
@@ -78,7 +65,7 @@ for human review.
 - `src/api/users.ts` is 580 lines, already complex — adding here increases risk
 - Rate limiting is global, not per-endpoint
 
-### Assumptions (need human confirmation)
+### Assumptions to verify
 - The existing inline validation pattern should be followed (vs. introducing Zod)
 - No breaking API changes allowed (existing mobile clients consume this)
 - The `users` table can be altered directly (no shared ownership with other teams)
@@ -158,7 +145,8 @@ If you cannot describe a test (manual or automated) that would verify the
 criterion, it is too vague. Rewrite it.
 
 ### When the human provides vague criteria
-Do not silently accept vague acceptance criteria. Ask the human to sharpen them:
+Look for an existing decision or specification. If the expected behavior
+remains unclear, ask a focused question.
 
 > "AC-3 says 'handles errors gracefully.' Could you specify which errors and
 > what the user should see? For example: 'When the API returns 500, the UI

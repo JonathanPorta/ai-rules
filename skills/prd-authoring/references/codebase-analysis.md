@@ -2,12 +2,8 @@
 
 The Codebase Analysis is the first artifact produced when authoring a PRD.
 Its purpose is to surface what you actually read, what patterns you saw,
-what constraints you discovered, and what assumptions you are making — so
-the human can correct you *before* you propose a solution.
-
-This is the highest-leverage gate in the workflow. Misunderstandings caught
-here cost minutes; the same misunderstandings caught after implementation
-cost hours.
+what constraints you discovered, and which assumptions affect the proposal.
+Document these alongside the PRD unless an earlier checkpoint was requested.
 
 The required structure (Explored / Relevant Patterns / Constraints /
 Assumptions) lives in `.ai-rules/rules/02-prd.md`. This reference covers
@@ -37,9 +33,8 @@ A good Codebase Analysis is:
   table" instead of flagging it as an assumption. The human owns scope.
 - **Padding for length.** Listing every file in the repo. Stay relevant
   to the feature in question.
-- **Skipping the gate.** Producing the analysis and immediately proposing
-  a solution in the same turn. Stop after the analysis; ask the human to
-  confirm before continuing.
+- **Assuming a decision.** Treating a proposed new requirement as approved.
+  Ask about unresolved product choices before building on them.
 - **Conflating "I read it" with "I understood it."** Reading a 500-line
   handler is not the same as knowing its invariants. Flag uncertainty as
   an assumption rather than restating code as understanding.
@@ -66,7 +61,7 @@ A good Codebase Analysis is:
 > - `src/api/users.ts` is already 580 lines; adding more handlers here grows technical risk
 > - Bio length is not bounded anywhere in current code; need to decide a cap
 >
-> **Assumptions (need human confirmation)**
+> **Assumptions and open decisions**
 > - The existing inline-validation pattern should continue (vs. introducing Zod)
 > - No mobile-client compatibility constraints on the response shape
 > - `users` table is single-team owned (no cross-team migration coordination)

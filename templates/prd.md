@@ -6,8 +6,7 @@
 
 ## Codebase Analysis
 
-<!-- Produced during Step 2 of the PRD process. Must be reviewed and confirmed
-by the human before the PRD is finalized. -->
+<!-- Record the evidence and any decision that could change the requested outcome. -->
 
 ### Explored
 
@@ -29,9 +28,9 @@ by the human before the PRD is finalized. -->
 - Constraint 1
 - Constraint 2
 
-### Assumptions (need human confirmation)
+### Assumptions and open decisions
 
-<!-- Judgment calls you made. The human must confirm or correct these. -->
+<!-- Distinguish routine choices from unresolved policy, scope or acceptance decisions. -->
 
 - Assumption 1
 - Assumption 2

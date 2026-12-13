@@ -1,12 +1,13 @@
 # Overview
 
-`ai-rules` is a workflow guardrail system for AI-assisted work.
+**Humans approve policy, automation enforces policy, and independent reviewers review implementation.**
 
 Its original purpose is to improve software delivery by forcing:
 - codebase understanding before proposals
 - acceptance criteria before implementation
 - validation before code
-- human gates at critical decisions
+- independent review of the implementation and its evidence
+- human decisions on scope changes, exceptions and overrides
 - session continuity across long-running work
 
 This repository now also includes a design domain for user-facing UX/UI work.

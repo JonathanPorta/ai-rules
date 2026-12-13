@@ -36,7 +36,7 @@ Last updated: <ISO 8601 timestamp>
 
 ### Current Position
 - **Current Phase:** Phase 1 / 2 / 3 / 4
-- **Validation Review Mode:** required / auto-proceed
+- **Validation Review Mode:** auto-proceed (default) / required (cite the checkpoint)
 - **Working on:** Task X.Y — <task description>
 - **Status:** <specific state, e.g., "test written and failing, implementation not started">
 - **Blocked:** Yes/No — <reason if blocked>
@@ -83,8 +83,9 @@ changes direction), record it in the Key Decisions section immediately. These ar
 the most expensive things to lose — re-asking wastes the human's time and may
 get a different answer.
 
-If the human opts into or out of validation auto-proceed, update the
-`Validation Review Mode` field immediately.
+Default to `auto-proceed` for validation plans. For `required`, record who
+requested review or which policy mandates it, and the work it covers. Keep
+explicit holds in force. A missing field does not create a new approval step.
 
 ### Before ending a session
 If you know the session is ending (human says "stopping for today", context is
@@ -117,13 +118,14 @@ When resuming work, read files in this order:
 This is a working document, not a journal. One line per decision, one line per
 learning. The goal is fast recovery, not comprehensive documentation.
 
-### Decisions are immutable
-Once a decision is recorded as "confirmed by human," do not change or remove it.
-If a new decision contradicts an old one, add the new one and note the change:
+### Keep the current decision clear
+Retain the history of human decisions. When one supersedes another, mark
+the old instruction as superseded and remove it from active tasks and
+checklists. Resume from the current decision.
 
 ```markdown
-- Use Zod for validation — confirmed by human (session 1)
-- ~~Use Zod for validation~~ Switched to Valibot per human request (session 3)
+- Superseded (session 1): use Zod for validation.
+- Current (session 3): use Valibot per human request.
 ```
 
 ### Don't duplicate the task file
@@ -136,6 +138,6 @@ If `Validation Review Mode` or `Current Phase` changes, update the session state
 immediately. These fields are workflow controls, not optional notes.
 
 ### Delete on feature completion
-When a feature passes final verification and the human signs off, the session
-state file has served its purpose. It can be deleted or archived — it should not
-be committed to the main branch.
+Once verification, independent review and any explicit checkpoints are
+complete, archive or delete the session state file. Keep it off the main
+branch.

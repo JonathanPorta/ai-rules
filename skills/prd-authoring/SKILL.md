@@ -1,15 +1,14 @@
 ---
 name: prd-authoring
-description: Generate a Product Requirements Document for a feature request, bug report, product change, or other multi-step engineering work. Use when the human asks to plan a feature, write a PRD, define acceptance criteria, or analyze a codebase before implementation. Stops at acceptance-criteria approval — does not implement code.
+description: Generate a Product Requirements Document for a feature request, bug report, product change, or other multi-step engineering work. Use when the human asks to plan a feature, write a PRD, define acceptance criteria, or analyze a codebase before implementation. Ends with the PRD and any unresolved decisions. Does not implement code.
 allowed-tools: Read, Grep, Glob
 model: opus
 ---
 
 # PRD Authoring
 
-Turn a feature request into an approved PRD with verifiable acceptance
-criteria. The full process is defined in `.ai-rules/rules/02-prd.md` —
-this skill is the trigger shape and the gate enforcer. Read that rule first.
+Turn a feature request into a PRD with verifiable acceptance criteria.
+Read `.ai-rules/rules/02-prd.md` first.
 
 ## When this skill should fire
 
@@ -27,10 +26,10 @@ where a human-approved PRD already exists.
 Follow `.ai-rules/rules/02-prd.md` exactly. The short version:
 
 1. Explore the codebase first. Produce a written **Codebase Analysis**.
-2. Present the analysis. **Wait for the human to confirm it before continuing.**
-3. Ask 3–8 clarifying questions with lettered options.
-4. Generate the PRD.
-5. Present acceptance criteria separately. **Wait for human approval.**
+2. Record relevant evidence, constraints, and assumptions.
+3. Ask only about unresolved decisions affecting scope, policy, or acceptance.
+4. Generate the PRD, honoring any explicit checkpoints.
+5. Map acceptance criteria to the approved request. Flag any open decisions.
 6. Stop. Do not generate tasks or write implementation code.
 
 ## Progressive disclosure
@@ -47,21 +46,13 @@ Load these references only when you need them:
 The rule file is the source of truth for the process. References here
 exist for taste and calibration; they do not duplicate the rule body.
 
-## Hard gates
+## Decision boundaries
 
-These gates are non-negotiable. Stop and prompt the human at each one:
-
-- **Codebase Analysis gate** — do not propose a solution before the human
-  confirms your reading of the codebase.
-- **Acceptance Criteria gate** — do not proceed past the PRD until the
-  human explicitly approves the acceptance criteria.
-
-If the human asks you to skip a gate, refuse and explain why. The whole
-point of this skill is to preserve the human gates that the conversational
-flow would otherwise erode.
+Reuse the human's decisions. Analysis and the PRD may be delivered together.
+Keep proposed scope or acceptance changes separate from approved requirements
+until the human decides them. Identify which work depends on those decisions.
 
 ## Out of scope
 
-- Task generation. After AC approval, hand off to a task-breakdown skill
-  or equivalent in your runner. This skill ends at "AC approved".
+- Task generation. Hand off the PRD and any open decisions to the implementer.
 - Implementation. Never edit production code under this skill.

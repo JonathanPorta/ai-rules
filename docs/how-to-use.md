@@ -8,7 +8,7 @@
 3. Generate a PRD with clear acceptance criteria.
 4. Generate tasks.
 5. Define validation before implementation.
-6. Implement and verify.
+6. Implement, run the checks and provide evidence for independent review.
 7. Preserve session state as work progresses.
 
 ## For GitHub Copilot cloud work
@@ -44,8 +44,9 @@ source.
 4. Require the full PRD/task/session workflow for larger work. If those approved
    artifacts do not exist, the cloud agent should leave a draft explanation
    rather than inventing approval.
-5. Review the draft pull request, validation evidence, and independent reviewer
-   result before accepting or merging it.
+5. Keep the draft pending until independent review confirms the evidence.
+   Use the existing repository process for acceptance and merge. A separate
+   human checkpoint applies only when explicitly required.
 
 The cloud profile may commit to its task branch and create or maintain its draft
 pull request because those remote mutations are explicitly configured by the
