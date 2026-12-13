@@ -1,5 +1,12 @@
 # AI Development Rules
 
+**Humans approve policy, automation enforces policy, and independent reviewers review implementation.**
+
+Use the existing decision for work within its scope. Ask about unresolved
+outcomes, policy changes, new or broader exceptions, extensions and overrides.
+Honor explicit checkpoints, explicit holds, and the repository's publication and
+deployment boundaries.
+
 ## Choose Your Route
 
 - **Reviewing a pull request (not authoring one):** do not load the full rule
@@ -67,12 +74,11 @@ a rule from Available to Enabled to turn it on, or vice versa.
 
 1. **Understand before you propose.** Before writing a PRD or suggesting changes,
    explore the codebase and produce a written analysis. Document what you found,
-   what patterns exist, and what constraints you discovered. The human reviews this
-   analysis BEFORE you propose solutions. Every misunderstanding caught here saves
-   hours downstream.
+   what patterns exist, and what constraints you discovered. Continue when
+   the requested outcome is clear. Surface material open decisions.
 
-2. **Nothing ships without acceptance criteria.** Every feature has human-approved
-   acceptance criteria before any code is written.
+2. **Define acceptance before coding.** Use the requested outcome and existing
+   decisions to write testable criteria. Ask before changing those outcomes.
 
 3. **Validation before implementation.** For every task, define how you will prove
    it works BEFORE writing the code.
@@ -80,18 +86,20 @@ a rule from Available to Enabled to turn it on, or vice versa.
 4. **Observable proof over self-assessment.** "It works" is not validation. Show a
    test passing, a command output, or a verifiable state change.
 
-5. **Human owns acceptance, AI owns validation.** The human defines what "done"
-   means. The AI defines how to prove each step got there.
+5. **Verify independently.** The author supplies evidence. Automation checks
+   the rules and a separate reviewer assesses the implementation. Use the
+   existing review process without adding a second owner sign-off.
 
-6. **Fail loudly.** If validation fails, stop. Do not mark the task complete. Do
-   not proceed to the next task. Report what failed and why.
+6. **Fail loudly.** Keep a failed check blocking. Diagnose, repair and rerun it.
+   Report any unresolved blocker and continue independent work.
 
 7. **Scope is sacred.** Do not add, remove, or modify acceptance criteria without
-   human approval. If you discover unplanned work, surface it — don't silently do it.
+   human approval. Record in-scope implementation steps and flag scope changes.
 
-8. **Plan scales to scope.** Single feature? Go straight to PRD. Multi-feature
-   project? Start with a phased project plan. Don't force heavyweight process on
-   simple work, and don't skip planning on complex work.
+8. **Plan scales to scope.** Reuse existing artifacts. A task, issue or
+   recorded request that already defines the outcome and acceptance criteria
+   starts at task decomposition (Phase 2) unless the applicable workflow
+   requires a PRD. Start multi-feature projects with a phased project plan.
 
 9. **Preserve what you learn.** Maintain a session state file so that context
    loss — from compaction, session end, or conversation switch — does not mean

@@ -3,12 +3,15 @@
 ## For engineering work
 
 1. Read `AGENTS.md`.
-2. Start with `rules/02-prd.md` for a single feature, or
-   `rules/00-project-planning.md` for multi-feature work.
-3. Generate a PRD with clear acceptance criteria.
-4. Generate tasks.
+2. Start with `rules/00-project-planning.md` for multi-feature work. For a
+   single feature, a task, issue or recorded request that already defines the
+   outcome and acceptance criteria starts at task decomposition (Phase 2)
+   unless the applicable workflow requires a PRD. Otherwise start with
+   `rules/02-prd.md`.
+3. Use the PRD, issue or recorded request as the source of acceptance criteria.
+4. Generate tasks (`rules/03-task-generation.md`).
 5. Define validation before implementation.
-6. Implement and verify.
+6. Implement, run the checks and provide evidence for independent review.
 7. Preserve session state as work progresses.
 
 ## For GitHub Copilot cloud work
@@ -41,11 +44,12 @@ source.
 3. Let the agent choose the lightweight lane only for narrow, unambiguous work
    without API, schema, dependency, security, architecture, migration, or
    deployment changes.
-4. Require the full PRD/task/session workflow for larger work. If those approved
-   artifacts do not exist, the cloud agent should leave a draft explanation
-   rather than inventing approval.
-5. Review the draft pull request, validation evidence, and independent reviewer
-   result before accepting or merging it.
+4. Use the full PRD, task and session workflow for larger work. Derive missing
+   artifacts from the approved assignment. Record unresolved scope or
+   acceptance decisions in the draft and pause only the work that depends on them.
+5. Keep the draft pending until independent review confirms the evidence.
+   Use the existing repository process for acceptance and merge. A separate
+   human checkpoint applies only when explicitly required.
 
 The cloud profile may commit to its task branch and create or maintain its draft
 pull request because those remote mutations are explicitly configured by the

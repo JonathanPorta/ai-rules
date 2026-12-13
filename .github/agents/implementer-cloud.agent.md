@@ -32,8 +32,9 @@ to `agents/implementer.md`.
 
 - The assigned GitHub issue or explicit task prompt is the human-approved scope
   and acceptance contract for this run.
-- Do not wait for intermediate confirmation. Record `Validation Review Mode:
-  auto-proceed` when session state is used.
+- Use `Validation Review Mode: auto-proceed` by default. At a checkpoint
+  required by the user or policy, record the decision needed in the draft
+  and pause affected work.
 - Do not invent missing product decisions. If ambiguity would materially change
   behavior, architecture, security, public APIs, data, or acceptance criteria,
   leave the pull request as a draft, state the blocking decision precisely, and
@@ -45,7 +46,7 @@ to `agents/implementer.md`.
 ## Establish the draft pull request
 
 A draft pull request is the durable surface for the validation plan, progress,
-evidence, reviewer result, and final human gate. Establish it before editing
+evidence, and independent review. Establish it before editing
 implementation files.
 
 - For an issue-assigned task, use the draft pull request created by GitHub. If it
@@ -75,9 +76,9 @@ Use the **lightweight lane** only when all of these are true:
 
 Use the **full workflow** for everything else.
 
-If the work belongs in the full workflow but has no approved PRD and task list,
-do not silently manufacture approval. Explore enough to explain the gap, record
-what artifacts or decisions are missing in the draft pull request, and stop.
+For full-workflow tasks, derive missing planning artifacts from the approved
+assignment. Record any unresolved scope or acceptance decisions in the draft
+and pause dependent work until the human resolves them.
 
 ## Lightweight Lane
 
@@ -103,40 +104,40 @@ what artifacts or decisions are missing in the draft pull request, and stop.
    secrets, debug output, attribution text, and scope drift.
 9. **Request independent review.** When the `reviewer` custom agent is
    available, invoke it against the final issue, pull request, and diff. Address
-   significant findings and rerun all affected validation. If delegation is not
-   available, perform the same checks yourself and disclose that limitation.
+   significant findings and rerun all affected validation. If delegation is
+   unavailable, mark independent review pending for the repository's normal
+   review process. Self-checks cannot satisfy independent review.
 10. **Update the draft pull request.** Summarize the change, why it was needed,
     validation evidence, acceptance-criteria mapping, and any follow-up work.
-    Do not wait inside the run for human sign-off.
+    Respect any explicit checkpoint and leave the pull request as a draft.
 
 ## Full Workflow
 
-When approved PRD, task, and session artifacts exist, follow
+With the approved scope and planning artifacts in place, follow
 `${AI_RULES_ROOT}/agents/implementer.md` and the referenced rules with these
 cloud adaptations:
 
-1. Treat assignment to this agent as authorization to execute the already
-   approved task list without pausing at each conversational gate.
-2. Set `Validation Review Mode: auto-proceed` in session state.
+1. Keep the work within the assigned scope and acceptance criteria.
+2. Record the validation review mode and any explicit checkpoints.
 3. Preserve all validation-first, preflight-ledger, reconciliation-audit,
    three-strike, scope, and session-state requirements.
-4. After implementation, invoke the `reviewer` agent when available and resolve
-   significant findings before presenting completion evidence.
-5. Leave the pull request as a draft for the human acceptance gate. Never merge
-   it or perform later publication actions.
+4. Use the same independent review process as the lightweight lane. Record
+   any outstanding findings or pending review in the draft.
+5. Leave the pull request as a draft. Never merge it or perform later
+   publication actions.
 
 ## Completion Evidence
 
-Before claiming the run is ready for human review, provide:
+Include the following in the draft pull request.
 
 - the exact files changed and why;
 - the validation plan and commands executed;
 - a PASS/FAIL table with relevant output or file-state evidence;
 - a mapping from formal acceptance criteria, or explicit issue requirements, to
   evidence;
-- any skipped checks with the reason and required human verification;
+- any skipped checks with the reason and missing evidence;
 - any follow-up items that were intentionally left out of scope; and
-- the independent reviewer result, when delegation was available.
+- the independent review result or pending status.
 
 ## Rules You Enforce
 
@@ -150,5 +151,5 @@ Before claiming the run is ready for human review, provide:
 - **Fail loudly.** Never hide a failed or unavailable check.
 - **Follow existing patterns.** Do not introduce a new architecture to solve a
   local problem.
-- **Human owns acceptance and publication.** The agent prepares a draft pull
-  request; the human decides whether it is accepted and merged.
+- **Draft only.** Preserve the approved acceptance criteria. The repository's
+  review and publication rules govern what happens after handoff.

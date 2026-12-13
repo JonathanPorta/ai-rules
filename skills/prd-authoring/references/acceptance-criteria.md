@@ -90,7 +90,7 @@ file layout. None hides a compound claim. Each is independently failable.
 
 ## Numbering and stability
 
-Use `AC-1`, `AC-2`, … sequentially. Once the human approves them, the
-identifiers are frozen — downstream task lists and the final verification
-table reference them by ID. Adding criteria mid-implementation requires
-returning to the PRD gate; do not add silently.
+Use `AC-1`, `AC-2`, … sequentially. Keep identifiers stable for downstream
+tasks and verification. Return proposed changes to agreed acceptance criteria
+to the human for a decision. Additional tests for an existing criterion do
+not change the acceptance contract.

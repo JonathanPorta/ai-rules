@@ -2,8 +2,10 @@
 
 ## Sequence
 
-Execute tasks in order. Do not skip ahead. Do not parallelize tasks unless they
-are explicitly marked as independent and have no shared file modifications.
+Execute tasks in order by default. After escalating a blocker, keep the
+affected task open and its dependents blocked. Record the blocker and continue
+only tasks that are explicitly independent and share no file changes with the
+blocked work. Apply the same independence check before parallelizing tasks.
 
 ## Per-Task Checklist
 
@@ -13,7 +15,7 @@ For each task, follow this sequence:
 2. Read the session state file (if resuming — see [06-session-state.md](06-session-state.md)).
 3. Write the validation plan (per [04-validation-first.md](04-validation-first.md)).
 4. Complete the task preflight ledger.
-5. Present the validation plan unless session state explicitly records `Validation Review Mode: auto-proceed`.
+5. Proceed with the recorded plan unless an explicit review checkpoint applies.
 6. Write failing tests (if applicable).
 7. Implement the task.
 8. Run all validation steps.
@@ -48,7 +50,8 @@ When picking up a feature after a break or context loss, read files in this
 order:
 1. `session-state-<feature>.md` — where you are, what you know
 2. `tasks-<feature>.md` — what's done, what's left
-3. `prd-<feature>.md` — acceptance criteria and codebase analysis
+3. The requirements cited in the task list (PRD, issue or recorded request)
+   and any applicable codebase analysis
 4. Only then start reading implementation files
 
 ### Task file is source of truth
@@ -57,7 +60,7 @@ file is the canonical record of context. Keep both accurate.
 
 ### Reconciliation audit cadence
 After every two completed parent tasks, run a reconciliation audit comparing:
-- implementation vs PRD,
+- implementation vs the PRD, issue or recorded request cited in the task list,
 - implementation vs task file,
 - task file vs session state,
 - and implementation vs any applicable design/spec documents.
@@ -67,17 +70,15 @@ This is in addition to the final reconciliation audit in the Completion section.
 ## Scope Discipline
 
 ### No silent additions
-If you discover work that needs doing but is not in the task list, do NOT
-silently do it. Add it as a new task and flag it to the human:
-
-> "I discovered [X] needs to happen for [reason]. I have added it as task N.0.
-> Should I proceed with it, or should we discuss first?"
+Record implementation steps discovered during the work and map them to the
+approved criteria. Continue within scope. List unrelated improvements as
+follow-up work.
 
 ### Scope drift notice required
-If implementation requires a new externally visible command, route, schema change,
-dependency, parent task, or any new file/component that materially changes scope,
-review surface, or acceptance-criteria coverage beyond what was approved in the
-PRD or task list, stop and surface it to the human before proceeding.
+If a proposed command, route, schema, dependency or other change would alter
+the approved scope, behavior or acceptance criteria, get a human decision
+before making that change. The addition of a task or file alone does not
+require approval.
 
 Use this format:
 
@@ -88,7 +89,7 @@ Use this format:
 > - Options:
 >   A) Approve and proceed
 >   B) Add/adjust tasks first
->   C) Revisit the PRD"
+>   C) Revisit the requirements"
 
 Minor refactors that do not change scope may proceed, but they should still be
 noted in the task file or session state when they materially affect review.
@@ -124,14 +125,9 @@ When a validation step fails:
 4. Report the complete results table.
 
 ### Three-strike escalation
-If a task fails validation three times:
-1. Stop. Do not attempt a fourth fix.
-2. Report to the human:
-   - What you tried in each attempt
-   - The error output from each attempt
-   - Your best theory on the root cause
-   - 2-3 suggested next steps
-3. Wait for guidance before continuing.
+After three failed attempts, pause the failed approach and seek independent
+diagnosis per [04-validation-first.md](04-validation-first.md). Keep the
+affected task open. Do not repeat the same fix or relax the check.
 
 ### Regression checking
 After completing each task, run the project's existing test suite (if one
@@ -141,8 +137,10 @@ exists) to catch regressions:
 [project test command]
 ```
 
-If new test failures appear that were not present before your changes, fix them
-before proceeding. These count as validation failures for the current task.
+Treat new test failures as validation failures for the current task. Fix them
+and rerun validation before completing that task or starting dependent work.
+After escalation, only independent work may continue under the sequence rule
+above. Unresolved failures still block integration.
 
 ## Code Quality
 
@@ -155,11 +153,8 @@ Do not introduce new architectural patterns, libraries, or conventions unless
 the task explicitly calls for it. When in doubt, match what is already there.
 
 ### No test infrastructure? Flag it.
-If the project has no test runner, linter, or type checker, flag it before
-starting implementation:
-
-> "No test infrastructure exists in this project. Should I set one up as
-> task 0.0, or should we proceed with manual validation only?"
+Document missing tools and the available validation options as described in
+[04-validation-first.md](04-validation-first.md).
 
 ## Completion
 
@@ -188,14 +183,14 @@ command surface when it exists (see [07-command-surface.md](07-command-surface.m
 ### 3. Run a reconciliation audit
 
 Before declaring the feature complete, compare:
-- implementation vs PRD,
+- implementation vs the PRD, issue or recorded request cited in the task list,
 - implementation vs task file,
 - task file vs session state,
 - and implementation vs any applicable design/spec documents.
 
 Classify findings as:
-- **blocker** — must be fixed before sign-off,
-- **major** — must be surfaced and resolved before sign-off,
+- **blocker** — must be fixed before completion,
+- **major** — must be surfaced and resolved before completion,
 - **minor** — can be logged as follow-up work,
 - **info** — no action required.
 
@@ -208,19 +203,18 @@ Classify findings as:
 - [ ] Enhancement: Bulk profile updates not supported (was a non-goal)
 ```
 
-### 5. Wait for human sign-off
-Features are not complete until the human confirms. Present the evidence and
-wait:
+### 5. Verify completion independently
+
+Use the existing independent review to check the implementation against
+the criteria and evidence. Address findings and verify required checks on
+the current revision. Report any pending review, failing check or active
+hold. No additional human sign-off is needed unless explicitly required.
 
 A parent task should not be treated as complete until:
 - the validation results table exists,
 - evidence bullets or notes exist for the implemented checks,
 - the session state has been updated,
 - and the corresponding commit has been created.
-
-> "All tasks are complete and validated. The acceptance criteria verification
-> table is above. Please review and confirm, or identify any criteria that
-> need additional work."
 
 ## Commit Conventions
 

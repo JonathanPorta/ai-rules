@@ -2,6 +2,7 @@
 Last updated: <YYYY-MM-DDTHH:MM:SSZ>
 
 ### Current Position
+- **Validation Review Mode:** auto-proceed (default) / required (cite the checkpoint)
 - **Working on:** Task X.Y — <task description>
 - **Status:** <specific state>
 - **Blocked:** No

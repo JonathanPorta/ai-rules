@@ -32,8 +32,8 @@ EXPECTED_LINK="../../.ai-rules/.github/agents/implementer-cloud.agent.md"
 SETUP=".ai-rules/setup.sh"
 
 help_out="$($SETUP --help)"
-echo "$help_out" | grep -qF 'Native-agent states: linked / copied /'
-echo "$help_out" | grep -qF 'DRIFT / missing / NOT OURS'
+grep -qF 'Native-agent states: linked / copied /' <<< "$help_out"
+grep -qF 'DRIFT / missing / NOT OURS' <<< "$help_out"
 
 first_out="$($SETUP --platforms copilot)"
 echo "$first_out"
@@ -64,7 +64,7 @@ grep -qF 'AI_RULES_ROOT' "$TARGET_AGENT"
 
 second_out="$($SETUP --platforms copilot)"
 echo "$second_out"
-echo "$second_out" | grep -qF "$TARGET_AGENT — symlink already correct"
+grep -qF "$TARGET_AGENT — symlink already correct" <<< "$second_out"
 
 snapshot() {
   find . -path ./.ai-rules -prune -o \( -type f -o -type l \) -print | sort | while IFS= read -r path; do
@@ -84,22 +84,22 @@ echo "$check_out"
   echo "FAIL: --check mutated the consumer tree" >&2
   exit 1
 }
-echo "$check_out" | grep -qF "$TARGET_AGENT"
-echo "$check_out" | grep -qF 'present, linked'
-echo "$check_out" | grep -qF 'Native agents: 1 checked, 1 in sync, 0 drifted, 0 missing, 0 not-ours.'
+grep -qF "$TARGET_AGENT" <<< "$check_out"
+grep -qF 'present, linked' <<< "$check_out"
+grep -qF 'Native agents: 1 checked, 1 in sync, 0 drifted, 0 missing, 0 not-ours.' <<< "$check_out"
 
 rm "$TARGET_AGENT"
 cp "$SOURCE_AGENT" "$TARGET_AGENT"
 copy_out="$($SETUP --check --platforms copilot)"
 echo "$copy_out"
-echo "$copy_out" | grep -qF 'present, copied (in sync)'
+grep -qF 'present, copied (in sync)' <<< "$copy_out"
 repeat_copy_out="$($SETUP --platforms copilot)"
-echo "$repeat_copy_out" | grep -qF "$TARGET_AGENT — verified copy is current"
+grep -qF "$TARGET_AGENT — verified copy is current" <<< "$repeat_copy_out"
 
 echo 'stale copied profile' > "$TARGET_AGENT"
 drift_out="$($SETUP --check --platforms copilot)"
 echo "$drift_out"
-echo "$drift_out" | grep -qF 'present, DRIFT'
+grep -qF 'present, DRIFT' <<< "$drift_out"
 
 $SETUP --platforms copilot --force >/dev/null
 [[ -L "$TARGET_AGENT" ]] || {
@@ -117,7 +117,7 @@ mkdir -p "$TARGET_AGENT"
 printf 'USER-DATA
 ' > "$TARGET_AGENT/USER-DATA"
 nonregular_out="$(.ai-rules/setup.sh --platforms copilot --force --no-skills 2>&1)"
-echo "$nonregular_out" | grep -qF "$TARGET_AGENT — target exists but is not a regular file; refusing to replace."
+grep -qF "$TARGET_AGENT — target exists but is not a regular file; refusing to replace." <<< "$nonregular_out"
 [[ -d "$TARGET_AGENT" ]] || {
   echo "FAIL: --force replaced the non-regular native-agent target" >&2
   exit 1
@@ -142,8 +142,8 @@ EOF_COPY_LN
 chmod +x "$COPY_FALLBACK_CONSUMER/fake-bin/ln"
 cd "$COPY_FALLBACK_CONSUMER"
 copy_fallback_out="$(PATH="$COPY_FALLBACK_CONSUMER/fake-bin:$PATH" .ai-rules/setup.sh --platforms copilot --no-skills 2>&1)"
-echo "$copy_fallback_out" | grep -qF "$TARGET_AGENT — symlink unavailable; installed verified copy"
-echo "$copy_fallback_out" | grep -qF 'Run .ai-rules/setup.sh --check after ai-rules upgrades to detect drift.'
+grep -qF "$TARGET_AGENT — symlink unavailable; installed verified copy" <<< "$copy_fallback_out"
+grep -qF 'Run .ai-rules/setup.sh --check after ai-rules upgrades to detect drift.' <<< "$copy_fallback_out"
 [[ -f "$TARGET_AGENT" && ! -L "$TARGET_AGENT" ]] || {
   echo "FAIL: successful fallback did not install a regular-file copy" >&2
   exit 1
@@ -171,7 +171,7 @@ EOF_CP
 chmod +x "$FALLBACK_CONSUMER/fake-bin/ln" "$FALLBACK_CONSUMER/fake-bin/cp"
 cd "$FALLBACK_CONSUMER"
 fallback_out="$(PATH="$FALLBACK_CONSUMER/fake-bin:$PATH" .ai-rules/setup.sh --platforms copilot --no-skills 2>&1)"
-echo "$fallback_out" | grep -qF "$TARGET_AGENT — failed to install native agent"
+grep -qF "$TARGET_AGENT — failed to install native agent" <<< "$fallback_out"
 [[ ! -e "$TARGET_AGENT" && ! -L "$TARGET_AGENT" ]] || {
   echo "FAIL: setup retained an unverified fallback copy" >&2
   exit 1
@@ -186,6 +186,9 @@ agent = Path(sys.argv[1]).read_text(encoding="utf-8")
 docs = Path(sys.argv[2]).read_text(encoding="utf-8")
 
 required_agent_fragments = [
+    "Use `Validation Review Mode: auto-proceed` by default.",
+    "Self-checks cannot satisfy independent review.",
+    "Leave the pull request as a draft. Never merge it",
     "target: github-copilot",
     "disable-model-invocation: true",
     ".ai-rules/AGENTS.md",
@@ -197,6 +200,12 @@ required_agent_fragments = [
 for fragment in required_agent_fragments:
     if fragment not in agent:
         raise SystemExit(f"FAIL: cloud agent contract missing {fragment!r}")
+
+for name in ("templates/session-state.md", "rules/06-session-state.md"):
+    lines = Path(".ai-rules", name).read_text(encoding="utf-8").splitlines()
+    modes = [line for line in lines if line.startswith("- **Validation Review Mode:**")]
+    if len(modes) != 1 or not modes[0].startswith("- **Validation Review Mode:** auto-proceed (default)"):
+        raise SystemExit(f"FAIL: {name} must declare a single auto-proceed default")
 
 required_doc_fragments = [
     "## For GitHub Copilot cloud work",

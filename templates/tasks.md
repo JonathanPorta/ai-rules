@@ -1,6 +1,6 @@
 # Tasks: <Feature Name>
 
-> Generated from [PRD: <Feature Name>](prd-<feature-name>.md)
+> Based on <PRD link, issue link or recorded request with its acceptance criteria>
 
 ## Acceptance Criteria Traceability
 

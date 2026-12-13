@@ -8,7 +8,7 @@ The audit exists to catch drift between:
 
 - the active AI rules
 - project specs
-- PRDs
+- applicable PRDs, issues or recorded requests
 - phase documents
 - task lists
 - state documents
@@ -31,7 +31,8 @@ Run a phase-gate audit:
    up, or ship it.
 
 If the work has no formal phases, treat each coherent implementation chunk
-as a phase.
+as a phase. Reuse evidence from the current revision for overlapping audit
+triggers. The audit itself adds no owner approval step.
 
 ## Phase-Gate Audit Checklist
 
@@ -39,7 +40,7 @@ Before proceeding, re-review:
 
 - the active AI rules
 - project specs
-- PRD
+- the PRD, issue or recorded request that defines acceptance
 - phase documents
 - task lists
 - state documents
@@ -104,11 +105,10 @@ after explicitly calling out the warnings and the risk of continuing.
 
 The agent must not mark work as done merely because code was written.
 
-Work may only be marked done when:
-
-- the documented acceptance criteria have been satisfied, or
-- the deviation is explicitly documented, or
-- the remaining gap is clearly listed as incomplete.
+Require evidence for each acceptance criterion, passing required checks and
+the independent review applicable at this stage. Preserve explicit holds.
+Record missing evidence and unresolved deviations as incomplete. Documenting
+a deviation cannot change the approved requirements or clear a failed check.
 
 ## Lightweight Checkpoint Audit
 

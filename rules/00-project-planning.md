@@ -58,14 +58,10 @@ How we will know the project succeeded (not per-feature — project-level).
 - Risk 2: <description> — Mitigation: <approach>
 ```
 
-The AI presents the brief and asks:
+Use the user's stated goals and constraints. Resolve material gaps in scope,
+budget or policy with the human before committing to dependent work.
 
-> "Does this brief accurately capture the project scope and constraints?
-> Modify anything before I propose phases."
-
-**Wait for approval.** ← GATE
-
-### Step 2: Phase Decomposition (AI proposes, Human approves)
+### Step 2: Phase Decomposition
 
 The AI proposes phases based on:
 
@@ -99,12 +95,8 @@ For each phase, define:
 - Feature A has no internal dependencies
 ```
 
-Present the full phase plan and ask:
-
-> "Here is the proposed phased breakdown. Review the phases, ordering, and
-> dependencies. Respond with changes or 'Go' to proceed."
-
-**Wait for approval.** ← GATE
+Record the plan and proceed within the authorized scope. Respect any explicit
+checkpoint. Ask before changing the objectives or commitments.
 
 ### Step 3: Dependency Map (AI generates)
 
@@ -129,13 +121,14 @@ For each phase:
 
 1. Generate PRDs for each feature in the phase (per [02-prd.md](02-prd.md)).
    Features within a phase can be PRD'd in parallel if they are independent.
-2. Get acceptance criteria approved for each PRD. ← GATE (per feature)
+2. Map each criterion to the approved outcomes. Get a human decision on new
+   or changed requirements.
 3. Generate task lists for each feature (per [03-task-generation.md](03-task-generation.md)).
 4. Implement features following [04-validation-first.md](04-validation-first.md)
    and [05-task-execution.md](05-task-execution.md).
-5. Verify each feature against its acceptance criteria. ← GATE (per feature)
+5. Verify each feature against its acceptance criteria through independent review.
 
-### Step 5: Phase Gate Review (Human)
+### Step 5: Phase Gate Review
 
 When all features in a phase are complete:
 
@@ -165,10 +158,10 @@ When all features in a phase are complete:
 - Phase 3 may need a new feature for [Issue 2]
 ```
 
-2. **Human reviews and decides:** ← GATE
-   - Proceed to next phase as planned?
-   - Adjust scope of upcoming phases?
-   - Re-prioritize based on learnings?
+2. Check the exit criteria against automated results and independent review
+   evidence. Reuse the feature reviews where they cover the phase. Proceed
+   when the checks pass and all required reviews and holds are resolved.
+   Take changes to scope, priorities or exit criteria to the human.
 
 ### Step 6: Project Completion
 
@@ -177,7 +170,8 @@ When all phases are complete:
 1. AI produces a **Project Summary** mapping the original success metrics to
    evidence.
 2. AI lists all follow-up items discovered during the project.
-3. Human confirms project completion or identifies remaining work.
+3. Report completion against the original goals. Keep unmet requirements open
+   and honor any explicitly requested acceptance review.
 
 ## File Organization
 
@@ -212,12 +206,9 @@ Every phase should produce something demonstrable. Avoid phases that are purely
 needed, pair it with a feature that uses it.
 
 ### Scope changes propagate
-If a feature's acceptance criteria change, check the dependency map. If the
-change affects downstream features, flag it:
-
-> "AC-2 for Feature A changed. This impacts Feature C (Phase 2) which depends
-> on the user data model. Feature C's PRD will need updating before
-> implementation. Proceed with this change?"
+Check downstream dependencies before proposing a change to acceptance criteria.
+Once approved, update the affected PRDs and tasks without asking again about
+the same decision.
 
 ### No phase skipping
 Complete Phase N before starting Phase N+1, unless phases are explicitly marked

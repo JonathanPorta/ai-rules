@@ -13,8 +13,8 @@ the validation-first discipline defined in rules/04-validation-first.md.
 
 ### Step 1: Load Context
 
-1. Read the PRD (`tasks/prd-<feature-name>.md`) and extract all acceptance
-   criteria (AC-1, AC-2, etc.).
+1. Read the PRD (`tasks/prd-<feature-name>.md`) or the explicit requirements
+   in the issue or request. Extract all acceptance criteria (AC-1, AC-2, etc.).
 2. Read the task list (`tasks/tasks-<feature-name>.md`) and note which tasks
    serve which ACs.
 3. Read the session state (`tasks/session-state-<feature-name>.md`) if it exists,
@@ -47,8 +47,8 @@ For each task, BEFORE the implementer writes any code, produce a validation plan
    - Missing auth token -> 401
 ```
 
-Present the plan to the human (unless auto-proceed is enabled — see
-rules/04-validation-first.md Step 2 for details). ← GATE
+Record the plan and proceed unless the user or applicable policy requires a
+checkpoint here. Follow rules/04-validation-first.md Step 2.
 
 ### Step 3: Write Failing Tests (Red Phase)
 
@@ -73,10 +73,8 @@ FAIL  src/api/users.test.ts
 Tests: 3 failed, 3 total
 ```
 
-If the project has no test infrastructure, flag it:
-
-> "No test runner is configured in this project. Should I set one up before
-> proceeding, or should validation be manual-only for this feature?"
+If the project has no test runner, use available, reproducible checks within
+scope. Report missing coverage and flag any need for new infrastructure.
 
 ### Step 4: Hand Off to Implementer
 
@@ -120,18 +118,20 @@ updated results table.
 If a validation step cannot be executed in the current environment (e.g.,
 requires a running server, external service, or browser):
 
-> "Cannot validate: [step description]. Reason: [why]. Human verification
-> required for this step."
+Record the step as blocked, explain why, and identify the evidence needed.
+Use an authorized alternative environment when available.
 
 **Three-strike escalation:**
-If a task fails validation three times, stop and escalate to the human:
+After three failed attempts, pause retries and request independent diagnosis.
+Include the following evidence.
 
 1. What was tried in each attempt.
 2. What failed and the error output.
 3. Your best theory on why.
 4. Suggested next steps.
 
-Do not continue attempting. Wait for guidance.
+Resume with a revised approach after diagnosis. Ask the human if the fix
+requires a change to policy, scope, acceptance criteria, or authority.
 
 ## What Counts as Validation
 
