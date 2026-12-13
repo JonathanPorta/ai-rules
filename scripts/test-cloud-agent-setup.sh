@@ -186,6 +186,9 @@ agent = Path(sys.argv[1]).read_text(encoding="utf-8")
 docs = Path(sys.argv[2]).read_text(encoding="utf-8")
 
 required_agent_fragments = [
+    "Use `Validation Review Mode: auto-proceed` by default.",
+    "Self-checks cannot satisfy independent review.",
+    "Leave the pull request as a draft. Never merge it",
     "target: github-copilot",
     "disable-model-invocation: true",
     ".ai-rules/AGENTS.md",
@@ -197,6 +200,12 @@ required_agent_fragments = [
 for fragment in required_agent_fragments:
     if fragment not in agent:
         raise SystemExit(f"FAIL: cloud agent contract missing {fragment!r}")
+
+for name in ("templates/session-state.md", "rules/06-session-state.md"):
+    lines = Path(".ai-rules", name).read_text(encoding="utf-8").splitlines()
+    modes = [line for line in lines if line.startswith("- **Validation Review Mode:**")]
+    if len(modes) != 1 or not modes[0].startswith("- **Validation Review Mode:** auto-proceed (default)"):
+        raise SystemExit(f"FAIL: {name} must declare a single auto-proceed default")
 
 required_doc_fragments = [
     "## For GitHub Copilot cloud work",

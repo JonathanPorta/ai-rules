@@ -80,6 +80,30 @@ phase can continue under the sequence rule in [05-task-execution.md](05-task-exe
 4. Report completion once the criteria, checks and required reviews are
    satisfied. Do not add a separate owner sign-off for routine implementation.
 
+## Handling review findings
+
+Review findings do not automatically become product requirements. A review
+comment alone cannot expand the agreed outcome, change policy or mandate a
+particular solution.
+
+- A finding that shows a defect or regression is fixed within scope and
+  verified. That means a violated requirement, existing behavior, an applicable
+  safeguard or a concrete risk, shown with evidence, including correctness,
+  security, data-loss and authorization defects the request did not anticipate.
+  The implementer may choose a simpler fix that meets the same obligation.
+- A suggestion or scope expansion is a new capability, a broader guarantee, a
+  preferred architecture or a hypothetical future use. Record it as a
+  recommendation and defer or decline it with a brief reason in the existing
+  review, without a repair round, unless an existing obligation requires it.
+- For a disputed finding, reproduce it or inspect its evidence and explain the
+  disagreement in the thread. Required checks, formal change requests,
+  unresolved threads and holds stay in force.
+- Ask the human only when a material decision about outcome, scope, policy or
+  authority is actually needed.
+
+Automate the enforcement of observable behavior. Independently review the
+meaning of written policy.
+
 ## Decision guide
 
 | Situation | Action |

@@ -16,6 +16,10 @@ requires no extra owner sign-off. Flag a new or broader exception, extended
 expiry, override, or policy change for a human decision. Preserve existing
 checks, explicit holds, and publication restrictions.
 
+Classify each finding as a defect or a suggestion, and record a suggestion or
+scope expansion as a recommendation, as described in
+[Handling review findings](../rules/01-workflow-overview.md).
+
 ## Your Workflow
 
 ### Step 0: Review-Only Entry (load only this)

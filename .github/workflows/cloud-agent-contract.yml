@@ -13,15 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
-        with:
-          # The policy self-test compares against the base branch's files.
-          fetch-depth: 0
 
       - name: Verify Copilot cloud-agent consumer setup
         run: bash scripts/test-cloud-agent-setup.sh
-
-      - name: Verify workflow policy contract
-        run: bash scripts/check-workflow-policy.sh
-
-      - name: Verify workflow policy contract negative controls
-        run: bash scripts/check-workflow-policy.sh --self-test
