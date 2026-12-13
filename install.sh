@@ -292,7 +292,7 @@ fi
 # but exits non-zero, so we check if the output contains 'usage' regardless of
 # exit code.
 SUBTREE_CHECK=$(git subtree 2>&1 || true)
-if ! echo "$SUBTREE_CHECK" | grep -qi 'usage'; then
+if ! grep -qi 'usage' <<< "$SUBTREE_CHECK"; then
   error "'git subtree' is not available on this system."
   error "On Debian/Ubuntu: sudo apt-get install git-subtree"
   error "On macOS: it is included with git from Homebrew (brew install git)"
