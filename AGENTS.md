@@ -9,6 +9,11 @@ deployment boundaries.
 
 ## Choose Your Route
 
+**Secret setup is human-run.** For credential work only, before planning,
+delegating or verifying, follow [Rule 07](rules/07-command-surface.md#secret-management).
+Use approved tooling only. Never improvise provisioning or ask for values.
+Only an explicit, scoped request can delegate rotation or revocation.
+
 - **Reviewing a pull request (not authoring one):** do not load the full rule
   set. Read [agents/reviewer.md](agents/reviewer.md) and follow its review-only
   entry route; it names the few rules a review needs and the trigger for each

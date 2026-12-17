@@ -67,6 +67,34 @@ This means:
 - AI runs `pytest`
 - a `make test` target exists but is ignored
 
+## Secret management
+
+All live credential administration defaults to the human operator. These
+limits override the fallback rules below. In a Blessed consumer, read
+the component's Makefile, non-secret declarations and pinned BWS or RUAM
+instructions before proposing a command. Use the approved shared tooling.
+A target may select an existing profile. Keep provider logic out of the
+consumer. Do not write custom setup scripts, run direct provider commands
+or provision secrets by hand.
+
+- **Agents** can prepare non-secret configuration and tests with fake data
+  or verified offline previews. Hand off the working directory, exact
+  target, affected identity and expected non-secret result. If the target
+  is missing or broken, fix the shared tooling or its integration. Keep
+  unrelated work moving. Never ask for values or put them in instructions.
+- **Humans** run initial setup and retries, including key issuance, grants
+  and live bootstrap. A merge, deployment request, terminal access or
+  permission to use Make does not authorize secret management.
+- **Rotation or revocation** of an existing credential can be delegated
+  only by explicit owner instruction for that operation, target and
+  environment. Urgency alone confers no authority. Use the approved tool
+  only within that scope. Stop if it would expose values, affect additional
+  keys, change grants or provision other resources. Verify the result
+  without values. Replacing a stored copy does not prove revocation.
+
+Apply these limits to reviewers and subagents. Stricter environment rules
+still apply. Existing authorized runtime secret consumption is unchanged.
+
 ## Required Behavior
 
 ### 1. Discover the canonical command surface before use
@@ -88,7 +116,7 @@ Examples:
 - use `make build` instead of invoking the build tool directly
 - use `make dev` instead of manually reconstructing the development command
 
-Only bypass a Make target when:
+For operations outside [secret management](#secret-management), only bypass a Make target when:
 - the target does not cover the needed operation,
 - the target is broken and fixing it is part of the work,
 - or the human explicitly directs otherwise.
