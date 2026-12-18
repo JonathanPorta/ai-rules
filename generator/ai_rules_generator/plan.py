@@ -34,6 +34,7 @@ from .manifest import (
 )
 
 LEGACY_MARKER = "<!-- ai-rules-reference -->"
+LEGACY_REFERENCE = ".ai-rules/AGENTS.md"
 LEGACY_NATIVE_TARGET = "../../.ai-rules/.github/agents/implementer-cloud.agent.md"
 LEGACY_AGENT_SOURCE = ".github/agents/implementer-cloud.agent.md"
 LEGACY_STUBS = {
@@ -489,7 +490,27 @@ class _Builder:
             except OSError:
                 continue
             text = _dec(_read(abs_path))
-            if LEGACY_MARKER not in text or _legacy_prefix_len(text, legacy) is None:
+            delimiter = [l for l in legacy.rstrip("\n").split("\n") if l.strip()][-1]
+            exact = LEGACY_MARKER in text and _legacy_prefix_len(text, legacy) is not None
+            if not exact:
+                refs = LEGACY_MARKER in text or LEGACY_REFERENCE in text or any(
+                    l.strip() == delimiter.strip() for l in text.split("\n"))
+                if not refs:
+                    continue  # no legacy marker, delimiter or reference: a user file, left alone
+                want = json.dumps(sorted(set(platforms) | {name}))
+                self.conflict(dest, "block",
+                              "%s is a customized legacy ai-rules stub for %s, which this config does not select. "
+                              "It is preserved, but it would stay active and point at the legacy package "
+                              "(%s) instead of the configured route, so adoption is blocked and nothing was "
+                              "changed. Resolve it yourself, by either of two ways. (1) Select the platform "
+                              "(config line `platforms: %s`, or run with --set 'platforms=%s'); the stub is then "
+                              "a customized legacy stub of a selected platform and needs the manual migration "
+                              "below. (2) Do the manual migration: %s"
+                              % (dest, name, LEGACY_REFERENCE, want, want,
+                                 _legacy_message(dest, text, legacy) if LEGACY_MARKER in text else
+                                 "delete the lines that reference `%s` (or repoint them at the generated route "
+                                 ".ai-rules-generated/AGENTS.md), keep your own text, then rerun generate"
+                                 % LEGACY_REFERENCE))
                 continue
             stub_lines = legacy.rstrip("\n").count("\n") + 1
             want = json.dumps(sorted(set(platforms) | {name}))

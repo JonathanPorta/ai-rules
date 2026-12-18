@@ -53,6 +53,21 @@ def platforms_arg(*names: str) -> List[str]:
     return ["--set", "platforms=" + json.dumps(list(names))]
 
 
+TOKEN = "0123456789abcdef"
+
+
+def jstage(name, states=("file:00",)):
+    return {"name": name, "states": list(states)}
+
+
+def jentry(path, kind="block", pre="absent", post=("file:00",), staging=()):
+    return {"path": path, "kind": kind, "pre": pre, "post": list(post), "staging": list(staging)}
+
+
+def jbody(entries, token=TOKEN):
+    return {"format": 2, "token": token, "entries": entries}
+
+
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -810,8 +825,8 @@ class FailureAndRecovery(Base):
         self.put(JOURNAL_REL, "not json")
         err = self.blocked(["generate"], [JOURNAL_REL, "Recovery"])[2]
         self.assertIn("delete", err)
-        self.assertEqual(self.gen("generate", "--check")[0], 1)
-        self.read_only(["generate", "--dry-run"], 0)
+        self.blocked(["generate", "--check"], [JOURNAL_REL])  # nothing can be compared: blocked, not drift
+        self.blocked(["generate", "--dry-run"], [JOURNAL_REL])
 
     def test_journal_with_a_path_outside_the_allow_list_is_rejected(self):
         self.put("docs/mine.md", "mine\n")
@@ -939,20 +954,18 @@ class StagingAndCancellation(Base):
         crash = {"AI_RULES_FAIL_AFTER": "6", "AI_RULES_SKIP_ROLLBACK": "1"}
         self.gen("generate", env=crash)
         journal = json.loads(self.read(JOURNAL_REL).decode())
-        names = [n for e in journal["entries"] for n in e["staging"]]
+        self.assertRegex(journal["token"], r"^[0-9a-f]{16}$")
+        names = [st["name"] for e in journal["entries"] for st in e["staging"]]
         self.assertTrue(names)
         self.assertEqual(len(set(names)), len(names))
         for name in names:
-            self.assertRegex(os.path.basename(name), r"^\..+\.[0-9a-f]{16}\.ai-rules-tmp$")
+            self.assertRegex(os.path.basename(name), r"^\..+\.%s\.ai-rules-tmp$" % journal["token"])
+        for entry in journal["entries"]:
+            for st in entry["staging"]:
+                self.assertTrue(all(x.startswith(("file:", "link:")) for x in st["states"]))
         left = [p for p in E.file_view(self.root) if p.endswith(".ai-rules-tmp")]
         self.assertTrue(left)
         self.assertTrue(set(left) <= set(names), "a staged file is missing from the journal")
-        # a journal naming a user file as staging must not get it deleted
-        victim = self.put("docs/mine.md", "mine\n")
-        journal["entries"][0]["staging"] = ["docs/mine.md", "../x.ai-rules-tmp"]
-        self.put(JOURNAL_REL, json.dumps(journal))
-        self.gen("generate")
-        self.assertEqual(victim.read_bytes(), b"mine\n")
 
     def config_session(self, *answers):
         return S.session_lines(S.WIZARD / "vault.session") + list(answers)
@@ -1418,7 +1431,7 @@ class LegacyEntryPoints(Base):
     def test_user_files_at_unselected_legacy_paths_are_left_alone_silently(self):
         mine = {
             ".cursor/rules/ai-rules.mdc": b"my own cursor rule, no stub\n",
-            ".windsurf/rules/ai-rules.md": (stub_bytes("windsurf").decode().replace(LEGACY + "\n", LEGACY + "\nCUSTOM\n")).encode(),
+            ".windsurf/rules/ai-rules.md": b"# my windsurf rules\nnothing from the legacy package here\n",
             ".windsurf/skills/prd-authoring": None,  # a link somewhere else
             AGENT: b"my own agent profile\n",
         }
@@ -1435,6 +1448,33 @@ class LegacyEntryPoints(Base):
         after = E.file_view(self.root)
         for rel in mine:
             self.assertEqual(after[rel], before[rel], rel)
+
+    def test_customized_legacy_stub_of_a_deselected_platform_blocks_with_a_manual_migration(self):
+        for name in ("cursor", "windsurf", "claude", "copilot"):
+            dest = PLATFORMS[name][0]
+            variants = {
+                "marker kept": stub_bytes(name).decode().replace(LEGACY + "\n", LEGACY + "\nCUSTOM LINE\n") + "mine\n",
+                "delimiter only": "my intro\n" + stub_bytes(name).decode().split(LEGACY + "\n")[-1].replace(
+                    "@.ai-rules/AGENTS.md", "see something else"),
+                "reference only": "# my rules\nRead .ai-rules/AGENTS.md first.\n",
+            }
+            drop = ["--set", "platforms=[]"] if name != "copilot" else ["--set", 'platforms=["claude"]']
+            for label, text in variants.items():
+                with self.subTest(platform=name, variant=label):
+                    self.assertIn("Project-specific", text if label != "reference only" else "Project-specific")
+                    root = E.make_consumer(self.base, "custom %s %s" % (name, label.replace(" ", "-")))
+                    self.put(dest, text, 0o640, root=root)
+                    err = self.collision([dest], root=root, argv=drop)[2]
+                    for needle in ("customized legacy ai-rules stub", "preserved", "nothing was changed",
+                                   "--set 'platforms=", ".ai-rules/AGENTS.md"):
+                        self.assertIn(needle, err)
+                    self.assertEqual(self.read(dest, root=root), text.encode())
+                    self.assertEqual(self.mode(dest, root=root), 0o640)
+                    # resolution (2): the manual migration, then the run succeeds and the file is untouched
+                    clean = "# my own text only\n"
+                    self.put(dest, clean, 0o640, root=root)
+                    self.applied("generate", *drop, root=root)
+                    self.assertEqual(self.read(dest, root=root), clean.encode())
 
     def test_only_the_first_adoption_inventories_legacy_paths(self):
         self.applied("generate")
@@ -1500,12 +1540,6 @@ class UnreadableState(Base):
                     before = self.snap(root)
                     for argv in (["generate", "--check"], ["generate", "--dry-run"], ["generate"]):
                         code, out, err = self.gen(*argv, root=root)
-                        if rel == JOURNAL_REL and argv[-1] == "--check":
-                            self.assertEqual(code, 1)  # the journal's presence is the drift; nothing to compare
-                            continue
-                        if rel == JOURNAL_REL and argv[-1] == "--dry-run":
-                            self.assertEqual(code, 0)
-                            continue
                         self.assertEqual(code, 3, (argv, out[:200], err[:400]))
                         self.assertNotIn("Traceback", err)
                         self.assertTrue(err.strip(), "an unreadable path must be explained")
@@ -1533,9 +1567,7 @@ class EscapesAndRaces(Base):
         outside.mkdir()
         staging = outside / ".x.0123456789abcdef.ai-rules-tmp"
         staging.write_bytes(b"outside staging-named file\n")
-        body = {"format": 1, "entries": [{
-            "path": "CLAUDE.md", "pre": "absent", "post": ["file:00"],
-            "staging": [".ai-rules-generated/.x.0123456789abcdef.ai-rules-tmp"]}]}
+        body = jbody([jentry("CLAUDE.md", staging=[jstage(".ai-rules-generated/.x.0123456789abcdef.ai-rules-tmp")])])
         (outside / ".apply-journal.json").write_text(json.dumps(body))
         return outside
 
@@ -1564,8 +1596,8 @@ class EscapesAndRaces(Base):
         os.unlink(str(self.root / JOURNAL_REL))
         # a real journal whose entries run through a symlinked directory
         os.symlink(str(outside), str(self.root / ".cursor"))
-        body = {"format": 1, "entries": [{"path": ".cursor/rules/ai-rules.mdc", "pre": "absent", "post": [],
-                                          "staging": [".cursor/.y.0123456789abcdef.ai-rules-tmp"]}]}
+        body = jbody([jentry(".cursor/rules/ai-rules.mdc",
+                             staging=[jstage(".cursor/rules/.ai-rules.mdc.%s.ai-rules-tmp" % TOKEN)])])
         (outside / ".y.0123456789abcdef.ai-rules-tmp").write_text("keep\n")
         outside_before = E.file_view(outside)
         self.put(JOURNAL_REL, json.dumps(body))
@@ -1693,6 +1725,125 @@ class EscapesAndRaces(Base):
         kind, mode, _ = before["files"]["ai-rules.yaml"]
         before["files"]["ai-rules.yaml"] = (kind, mode, theirs)
         self.assertSnapshotEqual(before)
+
+
+class JournalTrust(Base):
+    """Recovery deletes only staging files it can prove its own run created."""
+
+    def staged(self, rel, dest, data, token=TOKEN):
+        d, base = os.path.split(dest)
+        name = (d + "/" if d else "") + "." + base + "." + token + ".ai-rules-tmp"
+        return name
+
+    def test_a_staging_shaped_user_file_is_never_deleted_by_recovery(self):
+        self.put("docs/.notes.0123456789abcdef.ai-rules-tmp", "my file\n", 0o640)
+        self.put("docs/notes.md", "notes\n")
+        real = b"user bytes in a staging-shaped name next to a real destination\n"
+        self.put(".CLAUDE.md.%s.ai-rules-tmp" % TOKEN, real, 0o640)
+        (self.root / ".ai-rules-generated").mkdir()
+        cases = {
+            "not a generator destination": jbody([jentry("docs/notes.md", staging=[
+                jstage("docs/.notes.%s.ai-rules-tmp" % TOKEN, ["file:" + sha(b"my file\n")])])]),
+            "name belongs to another destination": jbody([jentry("AGENTS.md", staging=[
+                jstage("docs/.notes.%s.ai-rules-tmp" % TOKEN, ["file:" + sha(b"my file\n")])])]),
+            "different content": jbody([jentry("CLAUDE.md", staging=[
+                jstage(".CLAUDE.md.%s.ai-rules-tmp" % TOKEN, ["file:" + sha(b"what the run staged\n")])])]),
+            "other run token": jbody([jentry("CLAUDE.md", staging=[
+                jstage(".CLAUDE.md.%s.ai-rules-tmp" % TOKEN, ["file:" + sha(real)])])], token="fedcba9876543210"),
+        }
+        for label, body in cases.items():
+            with self.subTest(label):
+                self.put(JOURNAL_REL, json.dumps(body))
+                before = self.snap()
+                for argv in (["generate"], ["generate", "--dry-run"], ["generate", "--check"]):
+                    code, out, err = self.gen(*argv)
+                    self.assertEqual(code, 3, (argv, out[:200], err))
+                    self.assertNotIn("Traceback", err)
+                self.assertIn("Nothing was changed", self.gen("generate")[2])
+                self.assertSnapshotEqual(before)
+                self.assertEqual(self.read("docs/.notes.%s.ai-rules-tmp" % TOKEN), b"my file\n")
+                self.assertEqual(self.read(".CLAUDE.md.%s.ai-rules-tmp" % TOKEN), real)
+
+    def test_a_staging_file_that_matches_the_journal_is_cleaned_up(self):
+        data = b"staged by the interrupted run\n"
+        name = ".CLAUDE.md.%s.ai-rules-tmp" % TOKEN
+        self.put(name, data)
+        (self.root / ".ai-rules-generated").mkdir()
+        self.put(JOURNAL_REL, json.dumps(jbody([jentry("CLAUDE.md", pre="absent", post=["file:00"], staging=[
+            jstage(name, ["file:" + sha(data)])])])))
+        _, err, _ = self.applied("generate")
+        self.assertIn("interrupted", err)
+        self.assertFalse((self.root / name).exists())
+        self.assertFalse((self.root / JOURNAL_REL).exists())
+
+    def test_a_genuine_interrupted_run_still_recovers(self):
+        for point in (0, 4, 30, 49):
+            with self.subTest(fail_after=point):
+                root = E.make_consumer(self.base, "genuine %d" % point)
+                self.put("CLAUDE.md", "# Mine\n", 0o640, root=root)
+                crash = {"AI_RULES_FAIL_AFTER": str(point), "AI_RULES_SKIP_ROLLBACK": "1"}
+                self.assertEqual(self.gen("generate", env=crash, root=root)[0], 3)
+                self.assertTrue((root / JOURNAL_REL).exists())
+                self.assertEqual(self.gen("generate", "--check", root=root)[0], 1)
+                self.applied("generate", root=root)
+                self.clean(root=root)
+                self.no_staging_leftovers(root)
+
+    def test_malformed_journals_are_blocked_without_a_traceback(self):
+        good = jentry("CLAUDE.md", staging=[jstage(".CLAUDE.md.%s.ai-rules-tmp" % TOKEN)])
+
+        def without(key):
+            e = dict(good)
+            del e[key]
+            return e
+
+        table = {
+            "missing pre": jbody([without("pre")]),
+            "missing kind": jbody([without("kind")]),
+            "missing staging": jbody([without("staging")]),
+            "staging null": jbody([dict(good, staging=None)]),
+            "staging not a list": jbody([dict(good, staging="x")]),
+            "staging record a string": jbody([dict(good, staging=["x"])]),
+            "staging states empty": jbody([dict(good, staging=[jstage("x", [])])]),
+            "staging name a number": jbody([dict(good, staging=[{"name": 5, "states": ["file:1"]}])]),
+            "entries not a list": {"format": 2, "token": TOKEN, "entries": {}},
+            "entries null": {"format": 2, "token": TOKEN, "entries": None},
+            "entry not an object": jbody(["x"]),
+            "entry a list": jbody([[]]),
+            "path not a string": jbody([dict(good, path=5)]),
+            "path null": jbody([dict(good, path=None)]),
+            "path escapes": jbody([dict(good, path="../x")]),
+            "pre a number": jbody([dict(good, pre=5)]),
+            "post not a list": jbody([dict(good, post="file:1")]),
+            "post has numbers": jbody([dict(good, post=[1])]),
+            "kind unknown": jbody([dict(good, kind="rm -rf")]),
+            "extra key on entry": jbody([dict(good, extra=1)]),
+            "extra top-level key": dict(jbody([good]), extra=1),
+            "token missing": {"format": 2, "entries": []},
+            "token a number": jbody([good], token=5),
+            "token not hex": jbody([good], token="../../etc/passwd"),
+            "format unknown": dict(jbody([good]), format=1),
+            "format a bool": dict(jbody([good]), format=True),
+            "top level a list": [],
+            "top level a string": "x",
+            "top level null": None,
+            "top level a number": 7,
+        }
+        raw = {"not json": "{nope", "empty": "", "binary": b"\xff\xfe", "deeply nested": "[" * 5000 + "]" * 5000,
+               "bom": "\ufeff{}"}
+        (self.root / ".ai-rules-generated").mkdir()
+        for label, body in list(table.items()) + list(raw.items()):
+            with self.subTest(label):
+                data = body if isinstance(body, (str, bytes)) else json.dumps(body)
+                self.put(JOURNAL_REL, data)
+                before = self.snap()
+                for argv in (["generate"], ["generate", "--dry-run"], ["generate", "--check"]):
+                    code, out, err = self.gen(*argv)
+                    self.assertEqual(code, 3, (argv, out[:200], err[:300]))
+                    self.assertNotIn("Traceback", err)
+                    self.assertIn(JOURNAL_REL, err)
+                    self.assertIn("delete", err)
+                self.assertSnapshotEqual(before)
 
 
 class BaselineCopies(Base):

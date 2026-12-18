@@ -25,7 +25,7 @@ import shlex
 from pathlib import Path
 from typing import Any, Optional, TextIO
 
-from .apply import execute, recover
+from .apply import execute, load_journal, recover
 from .errors import EXIT_BLOCKED, EXIT_DRIFT, EXIT_OK, BlockedError
 from .manifest import JOURNAL_REL, load_manifest
 from .plan import UNCHANGED, Plan, build_plan
@@ -156,6 +156,8 @@ def run_engine(mode: str, *, catalog: Any, resolved: Any, consumer_root: Path, p
     desired = render(catalog, Path(package_root), resolved.config)
     old = load_manifest(Path(consumer_root))
     journal = os.path.lexists(os.path.join(root, JOURNAL_REL))
+    if journal and mode in ("dry-run", "check"):
+        load_journal(root)  # an unusable journal is blocked (3), not reported as plain drift
     if mode == "apply":
         recover(root, stderr)
         old = load_manifest(Path(consumer_root))

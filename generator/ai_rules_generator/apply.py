@@ -13,6 +13,7 @@ Nothing here runs Git, prompts or touches the network.
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import re
@@ -22,7 +23,7 @@ from typing import Any, Dict, List, Optional, TextIO, Tuple
 
 from . import GENERATED_DIR
 from .errors import BlockedError
-from .manifest import JOURNAL_REL, path_problem, sha256_bytes
+from .manifest import JOURNAL_REL, MANIFEST_REL, allowed_destination, path_problem, sha256_bytes
 from .plan import UNCHANGED, Action, Plan, _parent_problem, fingerprint
 
 TMP_SUFFIX = ".ai-rules-tmp"
@@ -88,6 +89,25 @@ def _guard(root: str, path: str) -> None:
         raise _ParentChanged("%s (while writing %s)" % (problem, rel))
 
 
+def _staged_states(op: Action, plan: Plan) -> List[str]:
+    """What the staging object for ``op`` may be: its content hash, or its link target (or fallback copy)."""
+    if op.delete:
+        return []
+    if op.kind == "manifest":
+        variants = {plan.manifest_bytes()}
+        capable = [o.path for o in plan.actions if o.is_link_op and o.path in plan.desired
+                   and getattr(plan.desired[o.path], "fallback_copy_of", None)][:4]
+        for size in range(1, len(capable) + 1):
+            for subset in itertools.combinations(capable, size):
+                variants.add(plan.manifest_bytes({p: "copy" for p in subset}))
+        return sorted("file:" + sha256_bytes(v) for v in variants)
+    if op.is_link_op:
+        return _post_states(op, plan)
+    if op.new_bytes is not None:
+        return ["file:" + sha256_bytes(op.new_bytes)]
+    return []
+
+
 def _rel(root: str, op: Action) -> Optional[str]:
     rel = os.path.relpath(op.abs, root).replace(os.sep, "/")
     return rel if path_problem(rel) is None else None
@@ -96,11 +116,68 @@ def _rel(root: str, op: Action) -> Optional[str]:
 # ------------------------------------------------------------------ recovery
 
 
-def recover(root: str, stderr: TextIO) -> None:
-    """Handle a journal left by an interrupted run; raises ``BlockedError`` when unsafe."""
+JOURNAL_FORMAT = 2
+TOKEN_RE = re.compile(r"^[0-9a-f]{16}$")
+ENTRY_KINDS = ("file", "block", "symlink", "config", "manifest")
+CONFIG_SUFFIXES = (".yaml", ".yml", ".json")
+
+
+def _journal_problem(data: Any) -> Optional[str]:
+    """Why ``data`` is not a journal this version wrote, or ``None``. Never raises on JSON-shaped input."""
+    if not isinstance(data, dict):
+        return "the top level is not an object"
+    if set(data) != {"format", "token", "entries"}:
+        return "unexpected or missing top-level keys %s" % sorted(map(str, data))
+    if data["format"] != JOURNAL_FORMAT or isinstance(data["format"], bool):
+        return "unknown journal format %r" % (data["format"],)
+    if not isinstance(data["token"], str) or not TOKEN_RE.match(data["token"]):
+        return "the run token is missing or malformed"
+    if not isinstance(data["entries"], list):
+        return "'entries' is not a list"
+    for position, item in enumerate(data["entries"]):
+        where = "entry %d" % position
+        if not isinstance(item, dict):
+            return "%s is not an object" % where
+        if set(item) != {"path", "kind", "pre", "post", "staging"}:
+            return "%s has unexpected or missing keys %s" % (where, sorted(map(str, item)))
+        if not isinstance(item["path"], str) or path_problem(item["path"]) is not None:
+            return "%s: path is not a safe relative path" % where
+        if item["kind"] not in ENTRY_KINDS:
+            return "%s: unknown kind" % where
+        if not isinstance(item["pre"], str):
+            return "%s: 'pre' is not a string" % where
+        if not isinstance(item["post"], list) or not all(isinstance(x, str) for x in item["post"]):
+            return "%s: 'post' is not a list of strings" % where
+        if not isinstance(item["staging"], list):
+            return "%s: 'staging' is not a list" % where
+        for staged in item["staging"]:
+            if not isinstance(staged, dict) or set(staged) != {"name", "states"}:
+                return "%s: a staging record is malformed" % where
+            if not isinstance(staged["name"], str) or path_problem(staged["name"]) is not None:
+                return "%s: a staging name is not a safe relative path" % where
+            states = staged["states"]
+            if not isinstance(states, list) or not states or not all(isinstance(x, str) for x in states):
+                return "%s: staging states are not a non-empty list of strings" % where
+    return None
+
+
+def _destination_allowed(item: Dict[str, Any]) -> bool:
+    path, kind = item["path"], item["kind"]
+    if kind == "manifest":
+        return path == MANIFEST_REL
+    if kind == "config":
+        return os.path.splitext(path)[1].lower() in CONFIG_SUFFIXES
+    return allowed_destination(path)
+
+
+def load_journal(root: str) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
+    """Validate the whole journal (location, schema, ancestry, every staging record) without changing anything.
+
+    Returns ``None`` when there is no journal; raises ``BlockedError`` when it cannot be trusted.
+    """
     journal = os.path.join(root, JOURNAL_REL)
     if not os.path.lexists(journal):
-        return
+        return None
 
     def unsafe(why: str) -> BlockedError:
         return BlockedError(
@@ -117,20 +194,47 @@ def recover(root: str, stderr: TextIO) -> None:
     try:
         with open(journal, "rb") as handle:
             data = json.loads(handle.read().decode("utf-8"))
-        entries = data["entries"]
-        for item in entries:
-            if path_problem(item["path"]) is not None or not isinstance(item["post"], list):
-                raise ValueError("bad entry")
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+        problem = _journal_problem(data)
+        if problem:
+            raise ValueError(problem)
+    except (OSError, ValueError, RecursionError) as exc:  # ValueError covers bad JSON and bad UTF-8
         raise BlockedError(
             "an interrupted generate left %s but it cannot be read (%s). Recovery: inspect the generated files "
             "with git status and git diff, delete %s, then rerun generate" % (JOURNAL_REL, exc, JOURNAL_REL))
+    token, entries = data["token"], data["entries"]
     for item in entries:  # every path recovery could touch must sit below real directories
-        for name in [item["path"]] + [n for n in item.get("staging", []) if path_problem(n) is None]:
+        for name in [item["path"]] + [st["name"] for st in item["staging"]]:
             try:
                 _guard(root, os.path.join(root, name))
             except _ParentChanged as exc:
                 raise unsafe(str(exc))
+    bad: List[str] = []
+    for item in entries:  # a staging file is ours only if name, destination and content all match the journal
+        for staged in item["staging"]:
+            expected = os.path.relpath(tmp_path(os.path.join(root, item["path"]), token), root).replace(os.sep, "/")
+            if staged["name"] != expected or not _destination_allowed(item):
+                bad.append("  %s: not the staging name of %s for run %s" % (staged["name"], item["path"], token))
+                continue
+            current = fingerprint(os.path.join(root, staged["name"]))
+            if current != "absent" and current not in staged["states"]:
+                bad.append("  %s: found %s, the journal recorded %s" % (
+                    staged["name"], current, " / ".join(staged["states"])))
+    if bad:
+        raise BlockedError(
+            "an interrupted generate left %s but some files it names as staging files are not what it wrote:\n%s\n"
+            "Nothing was changed and none of them were deleted. Recovery: inspect each path above (they may be "
+            "your files), delete %s, remove only the staging files you recognise as stale, then rerun generate"
+            % (JOURNAL_REL, "\n".join(bad), JOURNAL_REL))
+    return token, entries
+
+
+def recover(root: str, stderr: TextIO) -> None:
+    """Handle a journal left by an interrupted run; raises ``BlockedError`` when unsafe."""
+    loaded = load_journal(root)
+    if loaded is None:
+        return
+    journal = os.path.join(root, JOURNAL_REL)
+    _, entries = loaded
     unknown: List[str] = []
     for item in entries:
         path = os.path.join(root, item["path"])
@@ -145,12 +249,11 @@ def recover(root: str, stderr: TextIO) -> None:
             "Recovery: inspect each path above (git diff shows your changes), keep or discard the change by "
             "hand, delete %s, then rerun generate. Nothing was changed by this run."
             % (JOURNAL_REL, "\n".join(unknown), JOURNAL_REL))
-    for item in entries:  # only staging names this journal recorded, and only if they look like ours
-        for name in item.get("staging", []):
-            if path_problem(name) is None and STAGING_RE.match(os.path.basename(name)):
-                leftover = os.path.join(root, name)
-                if os.path.lexists(leftover) and not os.path.isdir(leftover):
-                    os.unlink(leftover)
+    for item in entries:  # validated above: exact names, recorded content
+        for staged in item["staging"]:
+            leftover = os.path.join(root, staged["name"])
+            if os.path.lexists(leftover) and not os.path.isdir(leftover):
+                os.unlink(leftover)
     os.unlink(journal)
     stderr.write("notice: an interrupted generate was found; every path is in its before or after state, "
                  "so it is being completed\n")
@@ -355,9 +458,12 @@ def execute(plan: Plan, root: str, stderr: TextIO) -> Dict[str, int]:
         for op in all_ops:
             rel = _rel(root, op)
             if rel is not None:
-                staging = [os.path.relpath(run.tmp(op.abs), root).replace(os.sep, "/")]
-                entries.append({"path": rel, "pre": op.pre, "post": _post_states(op, plan), "staging": staging})
-        body = json.dumps({"format": 1, "entries": entries}, indent=2) + "\n"
+                states = _staged_states(op, plan)
+                staging = [{"name": os.path.relpath(run.tmp(op.abs), root).replace(os.sep, "/"), "states": states}] \
+                    if states else []
+                entries.append({"path": rel, "kind": op.kind, "pre": op.pre, "post": _post_states(op, plan),
+                                "staging": staging})
+        body = json.dumps({"format": JOURNAL_FORMAT, "token": run.token, "entries": entries}, indent=2) + "\n"
         _guard(root, journal)
         run.tmps.append(run.tmp(journal))
         _write_bytes(run.tmp(journal), body.encode("utf-8"), 0o644)
