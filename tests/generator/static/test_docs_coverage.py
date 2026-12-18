@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -61,8 +61,11 @@ class DocsCoverageTest(unittest.TestCase):
             self.assertEqual(again[rel], self.files[rel], rel)
 
     def test_no_absolute_path_leaks_into_the_site(self) -> None:
-        needles = [str(ROOT), str(ROOT.resolve()), "/Users/", "/private/", "/var/folders", tempfile.gettempdir(),
-                   "ai-rules-docs-"]
+        # The system temp directory itself is not a needle: on Linux it is
+        # "/tmp", which the shipped rules legitimately mention (/tmp/ai-*).
+        # A leaked build directory is caught by its "ai-rules-docs-" prefix.
+        needles = [str(ROOT), str(ROOT.resolve()), os.path.expanduser("~"), "/Users/", "/private/",
+                   "/var/folders", "/home/runner", "ai-rules-docs-"]
         for rel, data in self.files.items():
             text = data.decode("utf-8", errors="replace")
             for needle in needles:
