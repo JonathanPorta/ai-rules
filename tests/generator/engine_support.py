@@ -6,6 +6,7 @@ import atexit
 import io
 import os
 import shutil
+import stat as _stat
 import subprocess
 import tempfile
 from pathlib import Path
@@ -88,3 +89,64 @@ def run_script(args: List[str], cwd: Path, env: Optional[Dict[str, str]] = None,
 
 def run_setup(consumer: Path, *args: str) -> subprocess.CompletedProcess:
     return run_script(["bash", str(consumer / ".ai-rules" / "setup.sh")] + list(args), consumer)
+
+
+# ---------------------------------------------------------------------------
+# Whole-tree snapshots used by the ownership matrix (AC6)
+# ---------------------------------------------------------------------------
+
+_GIT_ENV = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1", GIT_OPTIONAL_LOCKS="0")
+
+
+def _git_raw(root: Path, *args: str) -> str:
+    out = subprocess.run(["git", "-C", str(root)] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         universal_newlines=True, env=_GIT_ENV, check=True)
+    return out.stdout
+
+
+def file_view(root: Path, skip_git: bool = True) -> Dict[str, Tuple]:
+    """Every path under ``root``: bytes and mode of files, literal symlink targets, modes of directories.
+
+    Nothing is opened except regular files, so a FIFO or a dangling link is safe to include.
+    """
+    entries: Dict[str, Tuple] = {}
+    for dirpath, dirnames, filenames in os.walk(str(root)):
+        if skip_git:
+            dirnames[:] = [d for d in dirnames if d != ".git"]
+        dirnames.sort()
+        for name in sorted(dirnames + filenames):
+            full = os.path.join(dirpath, name)
+            rel = os.path.relpath(full, str(root)).replace(os.sep, "/")
+            st = os.lstat(full)
+            if _stat.S_ISLNK(st.st_mode):
+                entries[rel] = ("link", os.readlink(full))
+            elif _stat.S_ISDIR(st.st_mode):
+                entries[rel] = ("dir", _stat.S_IMODE(st.st_mode))
+            elif _stat.S_ISREG(st.st_mode):
+                with open(full, "rb") as handle:
+                    entries[rel] = ("file", _stat.S_IMODE(st.st_mode), handle.read())
+            else:
+                entries[rel] = ("special", _stat.S_IMODE(st.st_mode))
+    return entries
+
+
+def git_view(root: Path) -> Dict[str, object]:
+    """HEAD, refs (with their ids), the index (listing and raw bytes) and untracked paths. Never refreshes the index."""
+    return {
+        "head-file": (root / ".git" / "HEAD").read_text(),
+        "refs": _git_raw(root, "for-each-ref", "--format=%(refname) %(objectname)"),
+        "ls-files": _git_raw(root, "ls-files", "-s"),
+        "index-bytes": (root / ".git" / "index").read_bytes(),
+        "untracked": _git_raw(root, "ls-files", "-o"),
+    }
+
+
+def full_snapshot(root: Path) -> Dict[str, object]:
+    return {"files": file_view(root), "git": git_view(root)}
+
+
+def packed_package(parent: Path, name: str = "pkg") -> Path:
+    """A private copy of the shipped package that a test may edit."""
+    dest = parent / name
+    shutil.copytree(str(package_copy()), str(dest), symlinks=True)
+    return dest

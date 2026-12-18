@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import secrets
 import stat
 from typing import Any, Dict, List, Optional, TextIO, Tuple
 
@@ -36,13 +38,16 @@ class _Injected(OSError):
     pass
 
 
-def tmp_path(path: str) -> str:
-    return os.path.join(os.path.dirname(path), "." + os.path.basename(path) + TMP_SUFFIX)
+STAGING_RE = re.compile(r"^\..+\.[0-9a-f]{16}" + re.escape(TMP_SUFFIX) + "$")
+
+
+def tmp_path(path: str, token: str) -> str:
+    """A staging name next to ``path``. ``token`` is random per run, so a user file never collides with it."""
+    return os.path.join(os.path.dirname(path), "." + os.path.basename(path) + "." + token + TMP_SUFFIX)
 
 
 def _write_bytes(path: str, data: bytes, mode: int) -> None:
-    if os.path.lexists(path):
-        os.unlink(path)
+    """Create ``path`` exclusively (never replaces or deletes anything that already exists)."""
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(fd, "wb") as handle:
@@ -50,8 +55,7 @@ def _write_bytes(path: str, data: bytes, mode: int) -> None:
             handle.flush()
             os.fsync(handle.fileno())
     except BaseException:
-        if os.path.lexists(path):
-            os.unlink(path)
+        os.unlink(path)  # we created it a moment ago with O_EXCL, so it is ours
         raise
     os.chmod(path, mode)
 
@@ -108,10 +112,12 @@ def recover(root: str, stderr: TextIO) -> None:
             "Recovery: inspect each path above (git diff shows your changes), keep or discard the change by "
             "hand, delete %s, then rerun generate. Nothing was changed by this run."
             % (JOURNAL_REL, "\n".join(unknown), JOURNAL_REL))
-    for item in entries:
-        leftover = tmp_path(os.path.join(root, item["path"]))
-        if os.path.lexists(leftover):
-            os.unlink(leftover)
+    for item in entries:  # only staging names this journal recorded, and only if they look like ours
+        for name in item.get("staging", []):
+            if path_problem(name) is None and STAGING_RE.match(os.path.basename(name)):
+                leftover = os.path.join(root, name)
+                if os.path.lexists(leftover) and not os.path.isdir(leftover):
+                    os.unlink(leftover)
     os.unlink(journal)
     stderr.write("notice: an interrupted generate was found; every path is in its before or after state, "
                  "so it is being completed\n")
@@ -124,6 +130,7 @@ class _Run:
     def __init__(self, root: str, plan: Plan) -> None:
         self.root = root
         self.plan = plan
+        self.token = secrets.token_hex(8)
         self.created_dirs: List[str] = []
         self.tmps: List[str] = []
         self.executed: List[Tuple[Action, Any, str]] = []
@@ -131,6 +138,9 @@ class _Run:
         self.done = 0
         fail = os.environ.get("AI_RULES_FAIL_AFTER", "")
         self.fail_after = int(fail) if fail.isdigit() else None
+
+    def tmp(self, path: str) -> str:
+        return tmp_path(path, self.token)
 
     def ensure_parent(self, path: str) -> None:
         parent = os.path.dirname(path)
@@ -173,13 +183,11 @@ def _step(run: _Run, op: Action, new_bytes: Optional[bytes]) -> str:
     if op.delete:
         os.unlink(op.abs)
     elif op.is_link_op:
-        tmp = tmp_path(op.abs)
+        tmp = run.tmp(op.abs)
         run.tmps.append(tmp)
         fallback = run.plan.desired[op.path].fallback_copy_of if op.path in run.plan.desired else None
         use_copy = bool(fallback) and os.environ.get("AI_RULES_FORCE_COPY_FALLBACK") == "1"
         if not use_copy:
-            if os.path.lexists(tmp):
-                os.unlink(tmp)
             try:
                 os.symlink(str(op.new_link), tmp)
             except OSError:
@@ -192,7 +200,7 @@ def _step(run: _Run, op: Action, new_bytes: Optional[bytes]) -> str:
             outcome = "copy"
         os.replace(tmp, op.abs)
     else:
-        tmp = tmp_path(op.abs)
+        tmp = run.tmp(op.abs)
         if op.kind == "manifest":
             run.tmps.append(tmp)
             _write_bytes(tmp, new_bytes or b"", op.mode if op.mode is not None else 0o644)
@@ -202,17 +210,15 @@ def _step(run: _Run, op: Action, new_bytes: Optional[bytes]) -> str:
     return outcome
 
 
-def _restore(op: Action, backup: Any) -> None:
+def _restore(op: Action, backup: Any, run: _Run) -> None:
     os.makedirs(os.path.dirname(op.abs), exist_ok=True)
-    tmp = tmp_path(op.abs)
+    tmp = run.tmp(op.abs) + "r"
     if backup is None:
         os.unlink(op.abs)
     elif backup[0] == "file":
         _write_bytes(tmp, backup[1], backup[2])
         os.replace(tmp, op.abs)
     else:
-        if os.path.lexists(tmp):
-            os.unlink(tmp)
         os.symlink(backup[1], tmp)
         os.replace(tmp, op.abs)
 
@@ -225,7 +231,7 @@ def _rollback(run: _Run, stderr: TextIO, journal: str) -> bool:
                 stderr.write("not restored (changed since this run wrote it, your edit is kept): %s\n" % op.path)
                 clean = False
             else:
-                _restore(op, backup)
+                _restore(op, backup, run)
         except OSError as exc:
             stderr.write("could not restore %s: %s\n" % (op.path, exc))
             clean = False
@@ -296,14 +302,15 @@ def execute(plan: Plan, root: str, stderr: TextIO) -> Dict[str, int]:
         for op in all_ops:
             rel = _rel(root, op)
             if rel is not None:
-                entries.append({"path": rel, "pre": op.pre, "post": _post_states(op, plan)})
+                staging = [os.path.relpath(run.tmp(op.abs), root).replace(os.sep, "/")]
+                entries.append({"path": rel, "pre": op.pre, "post": _post_states(op, plan), "staging": staging})
         body = json.dumps({"format": 1, "entries": entries}, indent=2) + "\n"
-        run.tmps.append(tmp_path(journal))
-        _write_bytes(tmp_path(journal), body.encode("utf-8"), 0o644)
-        os.replace(tmp_path(journal), journal)
+        run.tmps.append(run.tmp(journal))
+        _write_bytes(run.tmp(journal), body.encode("utf-8"), 0o644)
+        os.replace(run.tmp(journal), journal)
         for op in ops:  # stage every new content before the first replacement
             if op.new_bytes is not None and not op.is_link_op and not op.delete:
-                tmp = tmp_path(op.abs)
+                tmp = run.tmp(op.abs)
                 run.tmps.append(tmp)
                 _write_bytes(tmp, op.new_bytes, op.mode if op.mode is not None else 0o644)
         # Writes, then removals, then the config (init); the manifest is last.
@@ -320,10 +327,15 @@ def execute(plan: Plan, root: str, stderr: TextIO) -> Dict[str, int]:
         _prune(root, [o for o in ops if o.delete])
         if os.path.lexists(journal):
             os.unlink(journal)
-    except (_Concurrent, OSError) as exc:
+    except (_Concurrent, OSError, KeyboardInterrupt) as exc:
+        interrupted = isinstance(exc, KeyboardInterrupt)
         if os.environ.get("AI_RULES_SKIP_ROLLBACK") == "1":
-            raise BlockedError("generate failed (%s); rollback skipped by AI_RULES_SKIP_ROLLBACK" % exc)
+            raise BlockedError("generate failed (%s); rollback skipped by AI_RULES_SKIP_ROLLBACK" % (exc or "interrupted"))
         clean = _rollback(run, stderr, journal)
+        if interrupted:
+            tail = "rolled back, nothing was changed" if clean else \
+                "rollback was incomplete; see the messages above and %s, then rerun generate" % JOURNAL_REL
+            raise BlockedError("generate was interrupted (cancelled) while writing; %s" % tail)
         if isinstance(exc, _Concurrent):
             why = "%s changed while generate was running" % exc
         else:

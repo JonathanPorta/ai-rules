@@ -490,7 +490,11 @@ class _Builder:
                 assert span is not None
                 have = sha256_bytes(_normalize_region(text[span[0]:span[1]]).encode("utf-8", "surrogateescape"))
                 if have == old["sha256"]:
-                    new = text[:span[0]] + text[span[1]:]
+                    before, after = text[:span[0]], text[span[1]:]
+                    # Insertion put one blank line after a block at the top (or after frontmatter); take it back.
+                    if after.startswith("\n") and (before == "" or frontmatter_end(before) == len(before)):
+                        after = after[1:]
+                    new = before + after
                     base["mode"] = stat.S_IMODE(os.lstat(abs_path).st_mode)
                     if old.get("created_file") and new.strip() == "":
                         self.add(Action(action="remove", reason="no longer selected; generated file removed",
@@ -521,7 +525,19 @@ def build_plan(consumer_root: Path, desired: FileMap, old_manifest: Optional[Man
         rel = os.path.relpath(target, root)
         pre = fingerprint(target)
         new = config_save.content.encode("utf-8")
-        if pre == "absent":
+        preimage = getattr(config_save, "preimage", None)
+        existed = bool(getattr(config_save, "existed", False))
+        expect = None
+        if existed and preimage is not None:
+            expect = "file:" + sha256_bytes(preimage)
+        elif not existed:
+            expect = "absent"
+        if expect is not None and pre != expect:
+            plan.actions.append(Action(
+                path=rel, kind="config", action=CONFLICT, abs=target, pre=pre,
+                reason="%s changed since init read it (another editor or process wrote it); it is not "
+                       "overwritten and nothing was written. Review its current content, then rerun init" % rel))
+        elif pre == "absent":
             plan.actions.append(Action(path=rel, kind="config", action="create", reason="new config file",
                                        abs=target, new_bytes=new, mode=0o644, pre=pre))
         elif pre.startswith("file:"):

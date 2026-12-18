@@ -79,6 +79,18 @@ def allowed_destination(path: str, desired: Optional[Any] = None) -> bool:
     return path in FIXED_DESTINATIONS or bool(SKILL_LINK_RE.match(path))
 
 
+AGENT_LINK = ".github/agents/implementer-cloud.agent.md"
+
+
+def kind_allowed(path: str, kind: str) -> bool:
+    """May the generator own ``path`` as ``kind``? A manifest cannot widen this."""
+    if kind == "file":
+        return path.startswith(GENERATED_DIR + "/")
+    if kind == "block":
+        return path in FIXED_DESTINATIONS and path != AGENT_LINK
+    return bool(SKILL_LINK_RE.match(path)) or path == AGENT_LINK
+
+
 def config_digest(config: Dict[str, Any]) -> str:
     text = json.dumps(config, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return "sha256:" + sha256_bytes(text.encode("utf-8"))
@@ -167,6 +179,8 @@ def load_manifest(consumer_root: Path) -> Optional[Manifest]:
         kind = item.get("kind")
         if kind not in KINDS:
             raise bad("entry %r has unknown kind %r" % (item_path, kind))
+        if not kind_allowed(item_path, kind):
+            raise bad("invalid manifest paths: entry %r cannot be owned as a %s" % (item_path, kind))
         extra = set(item) - _ALLOWED_KEYS[kind]
         if extra:
             raise bad("entry %r has unexpected field %s" % (item_path, sorted(extra)[0]))

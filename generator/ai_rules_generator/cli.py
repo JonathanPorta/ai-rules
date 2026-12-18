@@ -266,6 +266,7 @@ def _run(args: argparse.Namespace, catalog: Catalog, *, stdin: TextIO, stdout: T
     else:
         target = Path(root) / DEFAULT_NEW_CONFIG
     existed = target.is_file()
+    preimage = target.read_bytes() if existed else None  # the exact bytes this run read and will diff against
     if not existed and target.exists():
         raise UsageError("%s exists and is not a regular file" % display_path(root, target))
     if existed and file_config is None:  # --no-config over an existing file: it would be rewritten
@@ -306,7 +307,7 @@ def _run(args: argparse.Namespace, catalog: Catalog, *, stdin: TextIO, stdout: T
             raise BlockedError(
                 "init --yes only creates a new config or reuses one unchanged; saving these changes would "
                 "rewrite %s. Review the diff above and run 'init' without --yes from a terminal" % name)
-        config_save = ConfigSave(path=target, content=content, existed=existed)
+        config_save = ConfigSave(path=target, content=content, existed=existed, preimage=preimage)
 
     def engine(mode: str) -> int:
         return run_engine(mode, catalog=catalog, resolved=final, consumer_root=root, package_root=package_root,
