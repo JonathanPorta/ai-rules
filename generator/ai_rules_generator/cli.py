@@ -15,13 +15,14 @@ from __future__ import annotations
 import argparse
 import difflib
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, TextIO
 
 from .catalog import Catalog, load_catalog
 from .configio import (
-    DEFAULT_NEW_CONFIG, config_format, discover_config, display_path, find_consumer_root, parse_config,
+    CONFIG_SUFFIXES, DEFAULT_NEW_CONFIG, config_format, discover_config, display_path, find_consumer_root, parse_config,
     resolve_config_path,
 )
 from .engine import ConfigInput, ConfigSave, run_engine
@@ -255,7 +256,8 @@ def _run(args: argparse.Namespace, catalog: Catalog, *, stdin: TextIO, stdout: T
     if path is not None and path.is_file():
         label = display_path(root, path)
         try:
-            read_config = ConfigInput(path=path, content=path.read_bytes())  # before parsing: a later change is seen
+            link = os.readlink(str(path)) if path.is_symlink() else None
+            read_config = ConfigInput(path=path, content=path.read_bytes(), link=link)  # before parsing: a later change is seen
         except OSError:
             read_config = None  # parse_config reports the unreadable file with its own message
         file_config = parse_config(path, label)
@@ -286,6 +288,7 @@ def _run(args: argparse.Namespace, catalog: Catalog, *, stdin: TextIO, stdout: T
     else:
         target = Path(root) / DEFAULT_NEW_CONFIG
     existed = target.is_file()
+    target_link = os.readlink(str(target)) if existed and target.is_symlink() else None
     preimage = target.read_bytes() if existed else None  # the exact bytes this run read and will diff against
     if not existed and target.exists():
         raise UsageError("%s exists and is not a regular file" % display_path(root, target))
@@ -295,7 +298,7 @@ def _run(args: argparse.Namespace, catalog: Catalog, *, stdin: TextIO, stdout: T
         fmt = config_format(target, old_text)
     else:
         suffix = target.suffix.lower()
-        if suffix not in (".yaml", ".yml", ".json"):
+        if suffix not in CONFIG_SUFFIXES:
             raise UsageError("cannot create %s: a new config must end in .yaml, .yml or .json" % display_path(root, target))
         fmt = config_format(target)
 
@@ -332,7 +335,7 @@ def _run(args: argparse.Namespace, catalog: Catalog, *, stdin: TextIO, stdout: T
     def engine(mode: str) -> int:
         return run_engine(mode, catalog=catalog, resolved=final, consumer_root=root, package_root=package_root,
                           config_save=config_save, stdout=stdout, stderr=stderr,
-                          config_input=ConfigInput(path=target, content=preimage))
+                          config_input=ConfigInput(path=target, content=preimage, link=target_link))
 
     if args.dry_run:
         return engine("dry-run")

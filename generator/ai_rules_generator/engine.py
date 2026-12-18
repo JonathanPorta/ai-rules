@@ -50,6 +50,7 @@ class ConfigInput:
 
     path: Path
     content: Optional[bytes]
+    link: Optional[str] = None  # the symlink target string when the config is reached through a symlink
 
 
 def repair_command(consumer_root: Path, package_root: Path, options: Sequence[str] = ()) -> str:

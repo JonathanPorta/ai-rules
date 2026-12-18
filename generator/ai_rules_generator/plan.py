@@ -35,6 +35,11 @@ from .manifest import (
 
 LEGACY_MARKER = "<!-- ai-rules-reference -->"
 LEGACY_REFERENCE = ".ai-rules/AGENTS.md"
+# An active reference to the legacy entry point: `.ai-rules/AGENTS.md`, but not `.ai-rules-generated/AGENTS.md` or
+# a longer name that merely ends in it.
+LEGACY_REFERENCE_RE = re.compile(r"(?<![\w-])" + re.escape(LEGACY_REFERENCE))
+_REGION_BEGIN = "<!-- ai-rules:generated:begin"
+_REGION_END = "<!-- ai-rules:generated:end"
 LEGACY_NATIVE_TARGET = "../../.ai-rules/.github/agents/implementer-cloud.agent.md"
 LEGACY_AGENT_SOURCE = ".github/agents/implementer-cloud.agent.md"
 LEGACY_STUBS = {
@@ -157,6 +162,26 @@ def _legacy_prefix_len(text: str, legacy: str) -> Optional[int]:
         if rest == "" or rest.startswith("\n"):
             return len(stub)
     return None
+
+
+def legacy_references(text: str, delimiter: str = "") -> List[Tuple[int, str]]:
+    """``(line number, line)`` for every active legacy reference in the user's part of ``text``.
+
+    One detector for selected and deselected platforms. A line counts when it carries the legacy marker, is the
+    stub's closing delimiter line, or mentions ``.ai-rules/AGENTS.md``. Lines inside the generator's own managed
+    block never count.
+    """
+    found: List[Tuple[int, str]] = []
+    inside = False
+    for number, line in enumerate(text.split("\n"), 1):
+        if _REGION_BEGIN in line:
+            inside = True
+        if not inside and (LEGACY_MARKER in line or LEGACY_REFERENCE_RE.search(line)
+                           or (delimiter.strip() and line.strip() == delimiter.strip())):
+            found.append((number, line.rstrip("\r")))
+        if inside and _REGION_END in line:
+            inside = False
+    return found
 
 
 def _legacy_message(path: str, text: str, legacy: str) -> str:
@@ -409,6 +434,17 @@ class _Builder:
             self.add(Action(action="insert", reason="empty file", old_bytes=data,
                             new_bytes=_enc(entry.new_file_prefix + region_text), **base))
             return
+        legacy_stub = entry.legacy_template or ""
+        stub_lines = [l for l in legacy_stub.rstrip("\n").split("\n") if l.strip()]
+        stale = legacy_references(text, stub_lines[-1] if stub_lines else "")
+        if stale and old is None:
+            shown = "; ".join("line %d: `%s`" % (n, l.strip()) for n, l in stale[:5])
+            self.conflict(path, "block",
+                          "%s still has an active reference to the legacy ai-rules entry point (%s), which would "
+                          "load the full legacy rule set and bypass the configured route. It is preserved and "
+                          "nothing was changed. Delete the line, or repoint it at "
+                          ".ai-rules-generated/AGENTS.md, keep your own text, then rerun generate" % (path, shown))
+            return
         fm = frontmatter_end(text)
         if fm:
             head, rest = text[:fm], text[fm:]
@@ -495,9 +531,7 @@ class _Builder:
             delimiter = [l for l in legacy.rstrip("\n").split("\n") if l.strip()][-1]
             exact = LEGACY_MARKER in text and _legacy_prefix_len(text, legacy) is not None
             if not exact:
-                refs = LEGACY_MARKER in text or LEGACY_REFERENCE in text or any(
-                    l.strip() == delimiter.strip() for l in text.split("\n"))
-                if not refs:
+                if not legacy_references(text, delimiter):
                     continue  # no legacy marker, delimiter or reference: a user file, left alone
                 want = json.dumps(sorted(set(platforms) | {name}))
                 self.conflict(dest, "block",
@@ -614,9 +648,29 @@ class _Builder:
                         "left untouched and dropped from the manifest", **base))
 
 
-def input_state(content: Optional[bytes]) -> str:
-    """The fingerprint form of a config input: its bytes as read, or ``None`` for 'did not exist'."""
-    return "absent" if content is None else "file:" + sha256_bytes(content)
+def input_state(content: Optional[bytes], link: Optional[str] = None) -> str:
+    """The fingerprint form of a config input: its bytes as read, or ``None`` for 'did not exist'.
+
+    ``link`` is the symlink target string when the config was reached through a symlink; the state then records
+    both the link and the hash of the bytes it led to.
+    """
+    if content is None:
+        return "absent"
+    if link is not None:
+        return "config-link:%s|file:%s" % (link, sha256_bytes(content))
+    return "file:" + sha256_bytes(content)
+
+
+def config_state(path: str) -> str:
+    """``fingerprint`` for a config input: a symlink to a regular file is the link string plus the target's hash."""
+    try:
+        if stat.S_ISLNK(os.lstat(path).st_mode):
+            link = os.readlink(path)
+            if stat.S_ISREG(os.stat(path).st_mode):
+                return "config-link:%s|file:%s" % (link, sha256_bytes(_read(path)))
+    except (FileNotFoundError, NotADirectoryError):
+        pass
+    return fingerprint(path)
 
 
 def build_plan(consumer_root: Path, desired: FileMap, old_manifest: Optional[Manifest], config_save: Any = None,
@@ -646,7 +700,12 @@ def build_plan(consumer_root: Path, desired: FileMap, old_manifest: Optional[Man
             expect = "file:" + sha256_bytes(preimage)
         elif not existed:
             expect = "absent"
-        if expect is not None and pre != expect:
+        if pre.startswith("link:"):
+            plan.actions.append(Action(
+                path=rel, kind="config", action=CONFLICT, abs=target, pre=pre,
+                reason="%s is a symlink to %s; init does not replace a symlink or write through it. Edit the "
+                       "target file by hand, or run init with --config naming a regular file" % (rel, pre[5:])))
+        elif expect is not None and pre != expect:
             plan.actions.append(Action(
                 path=rel, kind="config", action=CONFLICT, abs=target, pre=pre,
                 reason="%s changed since init read it (another editor or process wrote it); it is not "
@@ -668,10 +727,10 @@ def build_plan(consumer_root: Path, desired: FileMap, old_manifest: Optional[Man
                                        reason="the config path is not a regular file", abs=target, pre=pre))
     if config_input is not None and config_save is None:  # a saved config carries its own preimage check
         target = str(config_input.path)
-        expect = input_state(config_input.content)
+        expect = input_state(config_input.content, getattr(config_input, "link", None))
         rel = os.path.relpath(target, root)
         plan.preconditions.append((target, rel, expect))
-        have = fingerprint(target)
+        have = config_state(target)
         if have != expect and not any(a.kind == "config" and a.action == CONFLICT for a in plan.actions):
             plan.actions.append(Action(
                 path=rel, kind="config", action=CONFLICT, abs=target, pre=have,

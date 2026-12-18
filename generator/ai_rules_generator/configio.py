@@ -31,6 +31,14 @@ from .safefile import require_regular, special_kind
 
 CONFIG_NAMES = ("ai-rules.yaml", "ai-rules.yml", "ai-rules.json")
 DOTFILE_NAME = ".ai-rules"
+CONFIG_SUFFIXES = (".yaml", ".yml", ".json")  # what a new or explicitly named config may end in
+
+
+def is_config_destination(rel_path: str) -> bool:
+    """May ``init`` save a config at this consumer-relative POSIX path? Used by recovery, which must agree with init:
+    a supported suffix, the discovered names, or the extensionless ``.ai-rules`` file."""
+    name = rel_path.rsplit("/", 1)[-1]
+    return name == DOTFILE_NAME or name in CONFIG_NAMES or os.path.splitext(name)[1].lower() in CONFIG_SUFFIXES
 DEFAULT_NEW_CONFIG = "ai-rules.yaml"
 
 

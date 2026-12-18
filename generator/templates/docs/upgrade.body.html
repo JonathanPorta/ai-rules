@@ -7,7 +7,7 @@
 <div class="measure">
 <ol>
 <li>Run <code>init --dry-run</code> first to see every path and diff without writing.</li>
-<li>Existing files are protected. The generator adopts an exact legacy stub, a verified legacy link or a known unmodified copy. If you customized a legacy file, it reports the precise manual migration instead of overwriting it.</li>
+<li>Existing files are protected. The generator adopts an exact legacy stub, a verified legacy link or a known unmodified copy. If you customized a legacy file, it reports the precise manual migration instead of overwriting it. The same applies to a file of a selected platform that has lost the legacy marker but still has a line pointing at <code>.ai-rules/AGENTS.md</code>: the first run is blocked with exit <code>3</code> and names the file, the line number and the line. Delete the line or point it at <code>.ai-rules-generated/AGENTS.md</code>, then rerun <code>generate</code>.</li>
 <li>Your selections of optional rules are preserved or flagged before the active route is replaced.</li>
 <li>Commit the config and the generated files. They are reviewable in the consumer repository; never edit the upstream package to customize a consumer.</li>
 </ol>

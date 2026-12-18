@@ -31,7 +31,8 @@ from typing import Any, Callable, Dict, List, Optional, TextIO, Tuple
 from . import GENERATED_DIR
 from .errors import BlockedError
 from .manifest import JOURNAL_REL, MANIFEST_REL, allowed_destination, path_problem, sha256_bytes
-from .plan import UNCHANGED, Action, Plan, _parent_problem, fingerprint
+from .configio import is_config_destination
+from .plan import UNCHANGED, Action, Plan, _parent_problem, config_state, fingerprint
 
 TMP_SUFFIX = ".ai-rules-tmp"
 CREATE_KINDS = ("create",)
@@ -356,7 +357,6 @@ def _rel(root: str, op: Action) -> Optional[str]:
 JOURNAL_FORMAT = 2
 TOKEN_RE = re.compile(r"^[0-9a-f]{16}$")
 ENTRY_KINDS = ("file", "block", "symlink", "config", "manifest")
-CONFIG_SUFFIXES = (".yaml", ".yml", ".json")
 
 
 def _journal_problem(data: Any) -> Optional[str]:
@@ -403,7 +403,7 @@ def _destination_allowed(item: Dict[str, Any]) -> bool:
     if kind == "manifest":
         return path == MANIFEST_REL
     if kind == "config":
-        return os.path.splitext(path)[1].lower() in CONFIG_SUFFIXES
+        return is_config_destination(path)
     return allowed_destination(path)
 
 
@@ -583,7 +583,7 @@ def _step(run: _Run, op: Action, new_bytes: Optional[bytes]) -> str:
     if run.fail_after is not None and run.done >= run.fail_after:
         raise _Injected("injected failure after %d writes (AI_RULES_FAIL_AFTER)" % run.fail_after)
     for abs_path, rel, expect in run.plan.preconditions:
-        if fingerprint(abs_path) != expect:
+        if config_state(abs_path) != expect:
             raise _Concurrent(rel)
     bound, name = run.tree.locate(op.abs)
     if not bound.still_bound():
@@ -788,7 +788,7 @@ def _apply(run: _Run, ops: List[Action], all_ops: List[Action], manifest: Action
            journal: str) -> None:
     root, plan = run.root, run.plan
     for abs_path, rel, expect in plan.preconditions:
-        if fingerprint(abs_path) != expect:
+        if config_state(abs_path) != expect:
             raise _Concurrent(rel)
     run.ensure_parent(journal)
     for op in all_ops:
