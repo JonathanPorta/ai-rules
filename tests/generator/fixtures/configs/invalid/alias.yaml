@@ -1,0 +1,4 @@
+version: 1
+rules:
+  tdd-enforcement: &t true
+  styleguide-overlays: *t

@@ -1,0 +1,7 @@
+version: 1
+skills: false
+domains:
+  design: true
+rules:
+  human-copyable-outputs: false
+  branch-pr-commit-conventions: false

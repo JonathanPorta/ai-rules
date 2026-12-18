@@ -1,0 +1,3 @@
+# editor metadata is accepted and never fetched
+$schema: https://example.invalid/ai-rules.v1.schema.json
+version: 1
