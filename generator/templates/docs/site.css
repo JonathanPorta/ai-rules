@@ -109,3 +109,4 @@ footer .wrap { padding-top: 1rem; padding-bottom: 1rem; color: var(--muted); fon
   .search input { min-width: 0; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+.callout { max-width: 70ch; background: var(--panel); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 4px; padding: 0.75rem 1rem; }

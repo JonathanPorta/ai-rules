@@ -165,10 +165,10 @@ Repositories wired with `setup.sh` keep working unchanged. If you later run
 replaced by a managed block before anything is written. To change the rules or
 the generator, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+- Quick start: <https://jonathanporta.github.io/ai-rules/quickstart/>
 - Settings reference: <https://jonathanporta.github.io/ai-rules/>
 - JSON Schema for editors: <https://jonathanporta.github.io/ai-rules/schemas/ai-rules.v1.schema.json>
 
-Both links become live after the Pages workflow first deploys from `main`.
 Build the reference locally with `make docs`; it writes `_site/`.
 
 ## Role-Based Agents

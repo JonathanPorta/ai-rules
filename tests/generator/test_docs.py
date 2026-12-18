@@ -91,6 +91,114 @@ class DocsTestBase(unittest.TestCase):
         found = self.problems(files, **kw)
         self.assertTrue(any(needle in p for p in found), "no problem mentions %r in:\n%s" % (needle, "\n".join(found)))
 
+class _Prose(HTMLParser):
+    """Words and ``<pre>`` blocks inside ``<main>``."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.words = 0
+        self.pres: List[str] = []
+        self._main = False
+        self._pre = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "main":
+            self._main = True
+        if tag == "pre":
+            self._pre += 1
+            self.pres.append("")
+
+    def handle_endtag(self, tag):
+        if tag == "main":
+            self._main = False
+        if tag == "pre":
+            self._pre -= 1
+
+    def handle_data(self, data):
+        if not self._main:
+            return
+        if self._pre:
+            self.pres[-1] += data
+        else:
+            self.words += len(data.split())
+
+
+QUICKSTART = "quickstart/index.html"
+QUICKSTART_COMMANDS = [
+    "curl -fsSL https://raw.githubusercontent.com/JonathanPorta/ai-rules/main/install.sh | bash",
+    "make -C .ai-rules setup",
+    ".ai-rules/install.sh init --yes",
+    ".ai-rules/install.sh generate --check",
+]
+FORBIDDEN_IN_QUICKSTART = ("--set", "--config", "--no-config", "--dry-run", "setup.sh")
+QUICKSTART_LINE_LIMIT = 76  # wider lines end under the Copy button at the reading width
+
+
+def unwrap(block: str) -> str:
+    """A command block with its backslash continuations joined."""
+    return re.sub(r"\s*\\\n\s*", " ", block).strip()
+
+
+class QuickstartTest(DocsTestBase):
+    def prose(self, rel: str) -> _Prose:
+        parser = _Prose()
+        parser.feed(self.files[rel].decode("utf-8"))
+        return parser
+
+    def test_the_site_has_a_quick_start_that_every_page_links_to_in_the_nav(self) -> None:
+        self.assertIn(QUICKSTART, self.files)
+        for rel in (r for r in self.files if r.endswith(".html")):
+            root = "../" * rel.count("/")
+            self.assertIn('href="%s%s"' % (root, QUICKSTART), self.files[rel].decode("utf-8"), rel)
+
+    def test_the_quick_start_is_second_in_the_nav(self) -> None:
+        pages = json.loads((ROOT / "generator" / "templates" / "docs" / "pages.json").read_text(encoding="utf-8"))
+        self.assertEqual([p["path"] for p in pages["pages"]][:2], ["index.html", QUICKSTART])
+
+    def test_the_overview_points_to_the_quick_start_before_any_command(self) -> None:
+        # Only the page body counts: the shared header navigation links to the quick start on every page.
+        page = self.files["index.html"].decode("utf-8")
+        body = page[page.index("<main"):page.index("</main>")]
+        link = body.find('href="quickstart/index.html"')
+        self.assertNotEqual(link, -1)
+        self.assertLess(link, body.index("<pre"))
+        self.assertLess(link, body.index("<h2"))
+
+    def test_the_quick_start_runs_its_commands_in_order_with_no_alternatives(self) -> None:
+        blocks = [unwrap(b) for b in self.prose(QUICKSTART).pres]
+        self.assertEqual(blocks[:4], QUICKSTART_COMMANDS)
+        add, commit = blocks[4].split("\n")
+        self.assertTrue(add.startswith("git add "), blocks[4])
+        self.assertEqual(commit, 'git commit -m "Add AI rules"')
+        text = self.files[QUICKSTART].decode("utf-8")
+        for bad in FORBIDDEN_IN_QUICKSTART:
+            if bad == "setup.sh":
+                self.assertNotIn("setup.sh ", text)
+            else:
+                self.assertNotIn(bad, text)
+
+    def test_no_quick_start_command_line_runs_under_the_copy_button(self) -> None:
+        for block in self.prose(QUICKSTART).pres:
+            for line in block.splitlines():
+                self.assertLessEqual(len(line), QUICKSTART_LINE_LIMIT, line)
+
+    def test_the_quick_start_prose_stays_short(self) -> None:
+        self.assertLessEqual(self.prose(QUICKSTART).words, 300)
+
+    def test_the_quick_start_has_no_em_dash(self) -> None:
+        self.assertNotIn("\u2014", self.files[QUICKSTART].decode("utf-8"))
+
+    def test_git_add_covers_every_top_level_path_the_default_render_writes(self) -> None:
+        block = next(b for b in map(unwrap, self.prose(QUICKSTART).pres) if b.startswith("git add "))
+        added = block.split("\n")[0].split()[2:]
+        for path in render(self.catalog, ROOT, self.catalog.default_config()):
+            self.assertTrue(any(path == a or path.startswith(a + "/") for a in added), path)
+        for extra in (".gitignore", "ai-rules.yaml"):
+            self.assertIn(extra, added)
+
+    def test_the_site_check_still_passes(self) -> None:
+        self.assertEqual(self.problems(self.files), [])
+
 
 class BuildTest(DocsTestBase):
     def test_make_docs_equivalent_writes_the_whole_tree(self) -> None:
@@ -105,7 +213,7 @@ class BuildTest(DocsTestBase):
 
     def test_pages_are_well_formed_without_javascript(self) -> None:
         pages = [rel for rel in self.files if rel.endswith(".html")]
-        self.assertEqual(len(pages), 7)
+        self.assertEqual(len(pages), 8)
         for rel in pages:
             parser = _Structure()
             parser.feed(self.files[rel].decode("utf-8"))

@@ -605,6 +605,30 @@ class _Builder:
             "setting_count": str(len(self.doc_keys())), "schema_id": esc(self.schema_id),
         })
 
+    def quickstart_page(self) -> str:
+        tops: List[str] = []
+        for path in self.default_map:
+            top = path.split("/", 1)[0]
+            if top not in tops:
+                tops.append(top)
+        # Short lines: the Copy button sits over the right end of a block.
+        add = "git add .gitignore ai-rules.yaml %s \\\n  %s" % (GENERATED_DIR.rstrip("/"), " ".join(
+            sorted(t for t in tops if t != GENERATED_DIR.rstrip("/"))))
+        design_off = {"version": 1, "domains": {"design": False}}
+        return self.fill("quickstart.body.html", {
+            "install_block": pre(
+                "curl -fsSL \\\n  https://raw.githubusercontent.com/JonathanPorta/ai-rules/main/install.sh \\\n"
+                "  | bash\n", kind="shell", setting="quickstart-path"),
+            "setup_block": pre("make -C .ai-rules setup\n", kind="shell", setting="quickstart-path"),
+            "init_block": pre(".ai-rules/install.sh init --yes\n", kind="cli", setting="quickstart-path"),
+            "check_block": pre(".ai-rules/install.sh generate --check\n", kind="cli", setting="quickstart-path"),
+            "commit_block": pre(add + '\ngit commit -m "Add AI rules"\n', kind="shell",
+                                setting="quickstart-path"),
+            "design_yaml": pre(dump_config(design_off, "yaml"), kind="config-yaml", setting="quickstart-design"),
+            "generate_block": pre(".ai-rules/install.sh generate\n", kind="cli", setting="quickstart-path"),
+            "generated_dir": esc(GENERATED_DIR),
+        })
+
     def diagnostic(self, sets: List[str], ident: str) -> str:
         """A real diagnostic: run the resolver on bad ``--set`` input."""
         cmd = ".ai-rules/install.sh generate --print-config --no-config " + " ".join(
@@ -682,7 +706,8 @@ class _Builder:
 
     def files(self) -> Dict[str, bytes]:
         bodies = {
-            "index.html": self.index_page, "settings/index.html": self.settings_page,
+            "index.html": self.index_page, "quickstart/index.html": self.quickstart_page,
+            "settings/index.html": self.settings_page,
             "defaults/index.html": self.defaults_page, "vault/index.html": self.vault_page,
             "invariants/index.html": self.invariants_page, "troubleshooting/index.html": self.troubleshooting_page,
             "upgrade/index.html": self.upgrade_page,
