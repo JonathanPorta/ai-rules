@@ -127,7 +127,7 @@ def _refuse_dangling(path: Path, label: str) -> None:
             target = " (-> %s)" % os.readlink(str(path))
         except OSError:
             target = ""
-        raise BlockedError("cannot read %s: it is a symbolic link whose target is missing%s; nothing was changed. "
+        raise BlockedError("cannot read %s: it is a symlink whose target is missing%s; nothing was changed. "
                            "Restore the target or remove the link, then rerun" % (label, target))
 
 
