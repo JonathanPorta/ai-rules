@@ -80,12 +80,24 @@ def find_consumer_root(project_root: Optional[str], cwd: Path, package_root: Pat
                 "repository or pass --project-root DIR" % cwd
             )
         root = Path(top).resolve()
-    if _same(root, Path(package_root)):
+    package = Path(package_root)
+    if _same(root, package) or _inside(root, package):
+        # The package root and everything below it are upstream sources. A
+        # consumer that contains the installed package (.ai-rules/) is fine.
         raise UsageError(
             "refusing to write into the generator's own source checkout (%s); "
             "pass --project-root DIR for the consumer repository" % root
         )
     return root
+
+
+def _inside(path: Path, parent: Path) -> bool:
+    """True when ``path`` is a strict descendant of ``parent`` (both resolved)."""
+    try:
+        resolved, base = Path(path).resolve(), Path(parent).resolve()
+    except OSError:
+        return False
+    return base in resolved.parents
 
 
 def discover_config(consumer_root: Path) -> Optional[Path]:

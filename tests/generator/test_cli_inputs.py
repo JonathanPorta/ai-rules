@@ -293,6 +293,27 @@ class UsageTests(Base):
         self.assertEqual(engine.calls, [])
 
 
+class SourceCheckoutGuardTests(Base):
+    """The generator never writes into its own sources, at the root or below it."""
+
+    def test_package_root_and_its_descendants_are_refused(self):
+        for target in (S.ROOT, S.ROOT / "rules", S.ROOT / "generator" / "templates"):
+            with self.subTest(target=str(target)):
+                before = sorted(p.name for p in target.iterdir())
+                code, out, err, engine = self.run_cli(["generate", "--project-root", str(target)])
+                self.assertEqual(code, 2, err)
+                self.assertEqual(engine.calls, [])
+                self.assertIn("refusing to write into the generator's own source checkout", err)
+                self.assertEqual(sorted(p.name for p in target.iterdir()), before)
+
+    def test_a_consumer_that_contains_the_installed_package_is_accepted(self):
+        from ai_rules_generator.configio import find_consumer_root
+        package = self.root / ".ai-rules"
+        package.mkdir()
+        self.assertEqual(find_consumer_root(str(self.root), self.root, package), self.root.resolve())
+        self.assertEqual(find_consumer_root(None, self.root, package), self.root.resolve())
+
+
 class ReadFailureTests(Base):
     """An unreadable config is an I/O failure (3); bad content stays invalid input (2)."""
 
