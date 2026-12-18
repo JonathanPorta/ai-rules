@@ -131,6 +131,12 @@ QUICKSTART_COMMANDS = [
     ".ai-rules/install.sh generate --check",
 ]
 FORBIDDEN_IN_QUICKSTART = ("--set", "--config", "--no-config", "--dry-run", "setup.sh")
+QUICKSTART_LINE_LIMIT = 76  # wider lines end under the Copy button at the reading width
+
+
+def unwrap(block: str) -> str:
+    """A command block with its backslash continuations joined."""
+    return re.sub(r"\s*\\\n\s*", " ", block).strip()
 
 
 class QuickstartTest(DocsTestBase):
@@ -156,8 +162,8 @@ class QuickstartTest(DocsTestBase):
         self.assertLess(link, page.find("<pre"))
         self.assertLess(link, page.find("<h2"))
 
-    def test_the_quick_start_runs_the_five_commands_in_order_with_no_alternatives(self) -> None:
-        blocks = [b.strip() for b in self.prose(QUICKSTART).pres]
+    def test_the_quick_start_runs_its_commands_in_order_with_no_alternatives(self) -> None:
+        blocks = [unwrap(b) for b in self.prose(QUICKSTART).pres]
         self.assertEqual(blocks[:4], QUICKSTART_COMMANDS)
         add, commit = blocks[4].split("\n")
         self.assertTrue(add.startswith("git add "), blocks[4])
@@ -169,6 +175,11 @@ class QuickstartTest(DocsTestBase):
             else:
                 self.assertNotIn(bad, text)
 
+    def test_no_quick_start_command_line_runs_under_the_copy_button(self) -> None:
+        for block in self.prose(QUICKSTART).pres:
+            for line in block.splitlines():
+                self.assertLessEqual(len(line), QUICKSTART_LINE_LIMIT, line)
+
     def test_the_quick_start_prose_stays_short(self) -> None:
         self.assertLessEqual(self.prose(QUICKSTART).words, 300)
 
@@ -176,7 +187,7 @@ class QuickstartTest(DocsTestBase):
         self.assertNotIn("\u2014", self.files[QUICKSTART].decode("utf-8"))
 
     def test_git_add_covers_every_top_level_path_the_default_render_writes(self) -> None:
-        block = next(b for b in self.prose(QUICKSTART).pres if b.startswith("git add "))
+        block = next(b for b in map(unwrap, self.prose(QUICKSTART).pres) if b.startswith("git add "))
         added = block.split("\n")[0].split()[2:]
         for path in render(self.catalog, ROOT, self.catalog.default_config()):
             self.assertTrue(any(path == a or path.startswith(a + "/") for a in added), path)

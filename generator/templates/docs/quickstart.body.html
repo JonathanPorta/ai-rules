@@ -1,6 +1,6 @@
 <h1>Quick start</h1>
 <div class="measure">
-<p>Five commands take a repository from nothing to committed AI rules. You need a git repository with at least one commit and no uncommitted changes, plus git, bash, curl, make and Python 3.9 or newer. Run every command from the repository root.</p>
+<p>Five steps add the AI rules to a repository and commit them. You need a git repository with at least one commit and no uncommitted changes, plus git, bash, curl, make and Python 3.9 or newer. Run every command from the repository root.</p>
 
 <h2>1. Install the package</h2>
 {{install_block}}
@@ -8,7 +8,7 @@
 
 <h2>2. Create the generator environment</h2>
 {{setup_block}}
-<p>It prints the path of the new environment, and you only run it once per machine.</p>
+<p>It prints the path of the new environment. You run this once per machine.</p>
 
 <h2>3. Generate the rules</h2>
 {{init_block}}
@@ -20,7 +20,7 @@
 
 <h2>5. Commit</h2>
 {{commit_block}}
-<p>The rules are now part of your history.</p>
+<p>Afterwards <code>git status</code> shows nothing left to commit.</p>
 
 <h2>Change a setting</h2>
 <p>Edit <code>ai-rules.yaml</code>, run <code>generate</code>, then commit the changes. This file turns off the design rules:</p>
