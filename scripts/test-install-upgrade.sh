@@ -471,11 +471,14 @@ generator_commits=0
 while IFS= read -r c; do
   subject="$(git -C "$CONSUMER" log -1 --format=%s "$c")"
   nparents="$(git -C "$CONSUMER" log -1 --format=%p "$c" | wc -w | tr -d ' ')"
+  # Only whether the list is empty matters. The whole list is captured: piping
+  # it through 'head -1' ends git with SIGPIPE on a large subtree, which
+  # pipefail turns into a failure.
   touched=""
   if [[ "$nparents" -eq 0 ]]; then
-    touched="$(git -C "$CONSUMER" diff-tree -r --root --name-only --no-commit-id "$c" -- .ai-rules | head -1)"
+    touched="$(git -C "$CONSUMER" diff-tree -r --root --name-only --no-commit-id "$c" -- .ai-rules)"
   else
-    touched="$(git -C "$CONSUMER" diff-tree -r --name-only --no-commit-id "$c^1" "$c" -- .ai-rules | head -1)"
+    touched="$(git -C "$CONSUMER" diff-tree -r --name-only --no-commit-id "$c^1" "$c" -- .ai-rules)"
   fi
   body="$(git -C "$CONSUMER" log -1 --format=%B "$c")"
   if [[ "$body" == *"git-subtree-dir: .ai-rules"* ]]; then
