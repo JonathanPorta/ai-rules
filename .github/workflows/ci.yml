@@ -695,5 +695,8 @@ jobs:
       - name: Full test suite
         run: make test
 
+      - name: Real install and upgrade against local repositories
+        run: make install-test
+
       - name: Build the settings reference
         run: make docs
