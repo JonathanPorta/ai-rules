@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -320,7 +321,14 @@ class ReadFailureTests(Base):
     def test_unreadable_config_exits_3(self):
         self.put("ai-rules.yaml", "version: 1\n")
         before = S.snapshot(self.root)
-        with mock.patch.object(Path, "read_bytes", side_effect=PermissionError(13, "Permission denied")):
+        real_open = os.open
+
+        def refuse(path, *args, **kwargs):  # the shared reader opens through os.open
+            if str(path).endswith("ai-rules.yaml"):
+                raise PermissionError(13, "Permission denied")
+            return real_open(path, *args, **kwargs)
+
+        with mock.patch("os.open", side_effect=refuse):
             code, out, err, engine = self.run_cli(["generate", "--print-config"])
         self.assertEqual(code, 3, err)
         self.assertEqual(engine.calls, [])

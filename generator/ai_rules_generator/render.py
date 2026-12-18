@@ -238,7 +238,9 @@ class Context:
         pr = ""
         if "remote-github-pull-request" in self.routes:
             pr = self.templates.text("regions/cloud-pr-sentence.md").rstrip("\n")
-        return self.templates.fill("regions/cloud-root-lookup.md", {"pr_sentence": pr})
+        # The template ends in a single newline; the blank line that separates this region from the next heading
+        # is added here so the template file itself has no blank line at its end.
+        return self.templates.fill("regions/cloud-root-lookup.md", {"pr_sentence": pr}) + "\n"
 
 
 # ----------------------------------------------------------------- source I/O
@@ -313,6 +315,8 @@ def transform(ctx: Context, source: str, data: bytes, preamble: Optional[str] = 
     except UnicodeDecodeError:
         return data
     text = apply_markers(text, source, ctx.condition, ctx.regions)
+    if text.endswith("\n\n") and not data.endswith(b"\n\n"):
+        text = text.rstrip("\n") + "\n"  # dropping a trailing conditional item must not leave a blank line at the end
     if rebase:
         text = rebase_links(text)
     text = retarget_root(text)

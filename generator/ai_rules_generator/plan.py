@@ -12,6 +12,7 @@ release, conflict.
 from __future__ import annotations
 
 import difflib
+import errno
 import json
 import os
 import re
@@ -21,6 +22,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import GENERATED_DIR
+from .errors import BlockedError
+from .safefile import read_regular
 from .filemap import BlockEntry, FileMap, begin_marker, end_marker, render_block_text
 from .markers import strip_markers
 from .manifest import (
@@ -95,8 +98,15 @@ def fingerprint(path: str) -> str:
     if stat.S_ISLNK(st.st_mode):
         return "link:" + os.readlink(path)
     if stat.S_ISREG(st.st_mode):
-        with open(path, "rb") as handle:
-            return "file:" + sha256_bytes(handle.read())
+        try:
+            data = read_regular(path, follow_symlinks=False)  # nonblocking, verified on the descriptor
+        except BlockedError:
+            return "other"  # swapped for a FIFO, device or socket since the lstat
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:  # swapped for a symlink since the lstat
+                return "link:" + os.readlink(path)
+            raise
+        return "file:" + sha256_bytes(data)
     if stat.S_ISDIR(st.st_mode):
         return "dir"
     return "other"
@@ -286,7 +296,12 @@ def _parent_problem(root: str, rel: str) -> Optional[str]:
 
 
 def _read(path: str) -> bytes:
-    with open(path, "rb") as handle:
+    """A consumer file (never a symlink or special file), read through the shared nonblocking helper."""
+    return read_regular(path, follow_symlinks=False)
+
+
+def _read_package(path: str) -> bytes:
+    with open(path, "rb") as handle:  # package-side read
         return handle.read()
 
 
@@ -334,14 +349,22 @@ class _Builder:
         else:
             self._link(path, abs_path, entry)
 
-    def _template(self, path: str, created_file: bool = False) -> Dict[str, Any]:
+    def _template(self, path: str, created_file: bool = False,
+                  seps: Tuple[str, str] = ("", "")) -> Dict[str, Any]:
         entry = self.desired[path]
         if entry.kind == "file":
             return {"path": path, "kind": "file", "sha256": sha256_bytes(entry.content)}
         if entry.kind == "block":
             region = render_block_text(entry)
-            return {"path": path, "kind": "block", "block_id": entry.block_id,
-                    "sha256": sha256_bytes(region.encode("utf-8")), "created_file": created_file}
+            template = {"path": path, "kind": "block", "block_id": entry.block_id,
+                        "sha256": sha256_bytes(region.encode("utf-8")), "created_file": created_file}
+            # The bytes this tool itself added just before the begin marker and just after the end marker line.
+            # Recorded only when there are some, so an entry without separators is byte-identical to older ones.
+            if seps[0]:
+                template["separator_before"] = seps[0]
+            if seps[1]:
+                template["separator_after"] = seps[1]
+            return template
         return {"path": path, "kind": "symlink", "target": entry.target}
 
     def _file(self, path: str, abs_path: str, entry: Any) -> None:
@@ -379,7 +402,7 @@ class _Builder:
         want = sha256_bytes(region_text.encode("utf-8"))
         base = dict(path=path, kind="block", abs=abs_path, pre=pre, mode=0o644)
         if pre == "absent":
-            self.plan.entries[path] = self._template(path, created_file=True)
+            self.plan.entries[path] = self._template(path, created_file=True, seps=(entry.new_file_prefix, ""))
             self.add(Action(action="create", reason="missing",
                             new_bytes=_enc(entry.new_file_prefix + region_text), **base))
             return
@@ -401,7 +424,9 @@ class _Builder:
             region = _normalize_region(raw)
             have = sha256_bytes(region.encode("utf-8", "surrogateescape"))
             created = bool(old and old.get("kind") == "block" and old.get("created_file"))
-            self.plan.entries[path] = self._template(path, created_file=created)
+            kept = (old.get("separator_before", ""), old.get("separator_after", "")) \
+                if old and old.get("kind") == "block" else ("", "")
+            self.plan.entries[path] = self._template(path, created_file=created, seps=kept)
             if have == want:
                 self.add(Action(action=UNCHANGED, reason="up to date", old_bytes=data, new_bytes=data, **base))
                 return
@@ -424,13 +449,14 @@ class _Builder:
                 if rest.startswith("\n"):
                     rest = rest[1:]
                 new = entry.new_file_prefix + region_text + rest
+                self.plan.entries[path] = self._template(path, seps=(entry.new_file_prefix, ""))
                 self.add(Action(action="adopt", reason="exact legacy stub replaced by a managed block",
                                 old_bytes=data, new_bytes=_enc(new), **base))
                 return
             self.conflict(path, "block", _legacy_message(path, text, entry.legacy_template or ""))
             return
-        if text.strip() == "":
-            self.plan.entries[path] = self._template(path, created_file=False)
+        if data == b"":  # only a zero-byte file is empty; whitespace is the user's content
+            self.plan.entries[path] = self._template(path, created_file=False, seps=(entry.new_file_prefix, ""))
             self.add(Action(action="insert", reason="empty file", old_bytes=data,
                             new_bytes=_enc(entry.new_file_prefix + region_text), **base))
             return
@@ -448,11 +474,14 @@ class _Builder:
         fm = frontmatter_end(text)
         if fm:
             head, rest = text[:fm], text[fm:]
+            added = ""
             if not head.endswith("\n"):  # a closer at the very end of the file: the block starts on its own line
-                head += "\r\n" if "\r\n" in head else "\n"
-            new = head + region_text + ("\n" + rest if rest else "")
+                added = "\r\n" if "\r\n" in head else "\n"
+            new = head + added + region_text + ("\n" + rest if rest else "")
+            self.plan.entries[path] = self._template(path, seps=(added, "\n" if rest else ""))
         else:
             new = entry.new_file_prefix + region_text + "\n" + text
+            self.plan.entries[path] = self._template(path, seps=(entry.new_file_prefix, "\n"))
         self.add(Action(action="insert", reason="managed block added to your file", old_bytes=data,
                         new_bytes=_enc(new), **base))
 
@@ -504,7 +533,7 @@ class _Builder:
     def _legacy_agents(self) -> List[bytes]:
         """The legacy profile as shipped before markers (current source, marker lines stripped) and as it is now."""
         try:
-            current = _read(str(self.package_root / LEGACY_AGENT_SOURCE))
+            current = _read_package(str(self.package_root / LEGACY_AGENT_SOURCE))
         except OSError:
             return []
         baseline = strip_markers(current.decode("utf-8", "surrogateescape")).encode("utf-8", "surrogateescape")
@@ -524,7 +553,7 @@ class _Builder:
             if problem or not fingerprint(abs_path).startswith("file:"):
                 continue
             try:
-                legacy = _dec(_read(str(self.package_root / template)))
+                legacy = _dec(_read_package(str(self.package_root / template)))
             except OSError:
                 continue
             text = _dec(_read(abs_path))
@@ -632,12 +661,16 @@ class _Builder:
                 have = sha256_bytes(_normalize_region(text[span[0]:span[1]]).encode("utf-8", "surrogateescape"))
                 if have == old["sha256"]:
                     before, after = text[:span[0]], text[span[1]:]
-                    # Insertion put one blank line after a block at the top (or after frontmatter); take it back.
-                    if after.startswith("\n") and (before == "" or frontmatter_end(before) == len(before)):
-                        after = after[1:]
+                    # Take back only the separator bytes this tool recorded adding, and only while they are still
+                    # adjacent to the markers. An entry without a record (an older manifest) strips nothing.
+                    sep_before, sep_after = old.get("separator_before", ""), old.get("separator_after", "")
+                    if sep_before and before.endswith(sep_before):
+                        before = before[:len(before) - len(sep_before)]
+                    if sep_after and after.startswith(sep_after):
+                        after = after[len(sep_after):]
                     new = before + after
                     base["mode"] = stat.S_IMODE(os.lstat(abs_path).st_mode)
-                    if old.get("created_file") and new.strip() == "":
+                    if old.get("created_file") and new == "":
                         self.add(Action(action="remove", reason="no longer selected; generated file removed",
                                         old_bytes=data, delete=True, **base))
                     else:
@@ -667,7 +700,7 @@ def config_state(path: str) -> str:
         if stat.S_ISLNK(os.lstat(path).st_mode):
             link = os.readlink(path)
             if stat.S_ISREG(os.stat(path).st_mode):
-                return "config-link:%s|file:%s" % (link, sha256_bytes(_read(path)))
+                return "config-link:%s|file:%s" % (link, sha256_bytes(read_regular(path)))
     except (FileNotFoundError, NotADirectoryError):
         pass
     return fingerprint(path)

@@ -11,4 +11,3 @@ ai-rules paths such as `rules/...`, `agents/...`, and `templates/...` relative
 to `AI_RULES_ROOT`, not automatically relative to the consuming repository
 root. The full-workflow contract therefore resolves
 to `.ai-rules-generated/agents/implementer.md`.
-

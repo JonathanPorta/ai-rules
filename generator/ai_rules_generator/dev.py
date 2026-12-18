@@ -4,7 +4,8 @@
     schema --write    regenerate schemas/ai-rules.v1.schema.json
     schema --check    fail when the committed schema is stale
     docs --out DIR    build the static settings reference into DIR (default _site)
-    docs --check      build in memory and check it (add --out DIR to check a built tree)
+    docs --check      build in memory and check it (add --out DIR to compare a built tree with a fresh
+                      render byte for byte, then check it)
 
 The package root is $AI_RULES_PACKAGE_ROOT when set, else the repository that
 contains this module.
@@ -71,8 +72,19 @@ def _cmd_docs(root: Path, out: Optional[str], check: bool) -> int:
 
     catalog = load_catalog(root)
     if check:
-        files = docs.read_site(Path(out)) if out else docs.site_files(catalog, root)
+        fresh = docs.site_files(catalog, root)
+        files = docs.read_site(Path(out)) if out else fresh
         problems = docs.check_site(files, package_root=root, catalog=catalog)
+        if out:  # a built tree must equal a fresh render, byte for byte, before it counts as checked
+            for rel in sorted(set(fresh) - set(files)):
+                problems.append("%s is missing from %s (a fresh build produces it); rebuild with docs --out" % (rel, out))
+            for rel in sorted(set(files) - set(fresh)):
+                problems.append("%s in %s is not produced by a fresh build (extra file); rebuild with docs --out"
+                                % (rel, out))
+            for rel in sorted(set(files) & set(fresh)):
+                if files[rel] != fresh[rel]:
+                    problems.append("%s in %s differs from a fresh build (stale or edited); rebuild with docs --out"
+                                    % (rel, out))
         for p in problems:
             print("docs check: " + p, file=sys.stderr)
         if problems:

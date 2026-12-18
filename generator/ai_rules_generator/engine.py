@@ -76,7 +76,7 @@ def legacy_optional_selection(package_root: Path) -> dict:
     list has no legacy selection.
     """
     try:
-        text = (Path(package_root) / "AGENTS.md").read_text(encoding="utf-8")
+        text = (Path(package_root) / "AGENTS.md").read_text(encoding="utf-8")  # package-side read
     except (OSError, UnicodeDecodeError):
         return {}
     heading = _OPTIONAL_HEADING_RE.search(text)

@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
 from .errors import BlockedError, Diagnostic, UsageError
-from .safefile import require_regular, special_kind
+from .safefile import read_regular, special_kind
 
 CONFIG_NAMES = ("ai-rules.yaml", "ai-rules.yml", "ai-rules.json")
 DOTFILE_NAME = ".ai-rules"
@@ -305,8 +305,7 @@ def parse_config(path: Path, label: Optional[str] = None) -> dict:
     p = Path(path)
     label = label or p.name
     try:
-        require_regular(str(p), label)  # before it is opened: a FIFO would block forever
-        raw = p.read_bytes()
+        raw = read_regular(str(p), label=label)
     except (FileNotFoundError, IsADirectoryError, NotADirectoryError) as exc:
         # The path itself is wrong: invalid input.
         raise UsageError("cannot read %s: %s" % (label, exc.strerror or exc))

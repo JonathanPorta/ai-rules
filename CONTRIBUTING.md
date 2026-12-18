@@ -70,7 +70,8 @@ generator/run.sh --python -m ai_rules_generator.dev docs --check --out _site
 `dev check` validates the catalog against the files on disk, checks that the
 committed schema is current, and validates the example configs against the
 schema. `docs --check` with no `--out` builds the site in memory and checks
-it. With `--out DIR` it checks the tree already built there.
+it. With `--out DIR` it first compares the tree already built there with a fresh
+render, naming every missing, extra or differing file, and then checks it.
 
 Run a single test module with
 `generator/run.sh --python -m unittest tests.generator.test_render -v`.

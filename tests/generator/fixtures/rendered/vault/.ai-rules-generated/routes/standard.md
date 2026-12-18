@@ -83,4 +83,3 @@ Optional rules listed under **Enabled** are active in this repository. A rule th
 9. **Preserve what you learn.** Maintain a session state file so that context
    loss — from compaction, session end, or conversation switch — does not mean
    knowledge loss. Decisions made by the human are especially expensive to lose.
-

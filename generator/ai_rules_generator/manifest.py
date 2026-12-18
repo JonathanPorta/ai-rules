@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional
 from . import GENERATED_DIR, MANIFEST_NAME
 from .errors import BlockedError
 from .filemap import FileMap, render_block_text
-from .safefile import require_regular
+from .safefile import read_regular
 
 MANIFEST_FORMAT = 1
 MANIFEST_REL = GENERATED_DIR + "/" + MANIFEST_NAME
@@ -41,7 +41,7 @@ SKILL_LINK_RE = re.compile(r"^\.(?:claude|windsurf|github)/skills/[^/]+$")
 KINDS = ("file", "block", "symlink", "copy")
 _ALLOWED_KEYS = {
     "file": {"path", "kind", "sha256"},
-    "block": {"path", "kind", "block_id", "sha256", "created_file"},
+    "block": {"path", "kind", "block_id", "sha256", "created_file", "separator_before", "separator_after"},
     "symlink": {"path", "kind", "target"},
     "copy": {"path", "kind", "sha256", "copy_of"},
 }
@@ -114,7 +114,7 @@ def source_digest(desired: FileMap) -> str:
 
 def source_version(package_root: Path) -> Optional[str]:
     try:
-        text = (Path(package_root) / ".version").read_text(encoding="utf-8")
+        text = (Path(package_root) / ".version").read_text(encoding="utf-8")  # package-side read
     except (OSError, UnicodeDecodeError):
         return None
     for line in text.splitlines():
@@ -144,8 +144,7 @@ def load_manifest(consumer_root: Path) -> Optional[Manifest]:
     """The recorded manifest, ``None`` when absent. Strict: anything odd is ``BlockedError``."""
     path = Path(consumer_root) / MANIFEST_REL
     try:
-        require_regular(str(path), MANIFEST_REL)  # before it is opened: a FIFO would block forever
-        raw = path.read_bytes()
+        raw = read_regular(str(path), label=MANIFEST_REL)
     except FileNotFoundError:
         return None
     except (OSError, NotADirectoryError) as exc:
@@ -186,11 +185,14 @@ def load_manifest(consumer_root: Path) -> Optional[Manifest]:
         extra = set(item) - _ALLOWED_KEYS[kind]
         if extra:
             raise bad("entry %r has unexpected field %s" % (item_path, sorted(extra)[0]))
-        for key in _ALLOWED_KEYS[kind] - {"created_file"}:
+        for key in _ALLOWED_KEYS[kind] - {"created_file", "separator_before", "separator_after"}:
             if not isinstance(item.get(key), str) or not item.get(key):
                 raise bad("entry %r: %s must be a non-empty string" % (item_path, key))
         if kind == "block" and not isinstance(item.get("created_file"), bool):
             raise bad("entry %r: created_file must be true or false" % item_path)
+        for key in ("separator_before", "separator_after"):  # optional: the bytes this tool added around a block
+            if key in item and (not isinstance(item[key], str) or not item[key]):
+                raise bad("entry %r: %s must be a non-empty string when present" % (item_path, key))
         if kind == "copy" and not allowed_destination(item["copy_of"]):
             raise bad("invalid manifest paths: entry %r has a bad copy_of" % item_path)
         entries[item_path] = item
