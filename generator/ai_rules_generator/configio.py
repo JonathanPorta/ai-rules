@@ -117,6 +117,20 @@ def _refuse_special(path: Path, label: str) -> None:
                            "Move it aside, then rerun" % (label, kind))
 
 
+def _refuse_dangling(path: Path, label: str) -> None:
+    """A config candidate that is a symlink whose target is missing is refused (exit 3), never skipped.
+
+    Skipping it would regenerate the repository from the catalog defaults as if no config had been written.
+    """
+    if os.path.islink(str(path)) and not os.path.exists(str(path)):
+        try:
+            target = " (-> %s)" % os.readlink(str(path))
+        except OSError:
+            target = ""
+        raise BlockedError("cannot read %s: it is a symlink whose target is missing%s; nothing was changed. "
+                           "Restore the target or remove the link, then rerun" % (label, target))
+
+
 def discover_config(consumer_root: Path) -> Optional[Path]:
     """At most one of ai-rules.yaml/.yml/.json, or a regular ``.ai-rules`` file."""
     root = Path(consumer_root)
@@ -124,10 +138,12 @@ def discover_config(consumer_root: Path) -> Optional[Path]:
     for name in CONFIG_NAMES:
         p = root / name
         _refuse_special(p, name)
+        _refuse_dangling(p, name)
         if p.is_file():
             found.append(p)
     dot = root / DOTFILE_NAME
     _refuse_special(dot, DOTFILE_NAME)
+    _refuse_dangling(dot, DOTFILE_NAME)
     if dot.is_file() and not dot.is_dir():
         found.append(dot)
     if len(found) > 1:

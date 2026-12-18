@@ -281,6 +281,33 @@ class DetectionTest(DocsTestBase):
         self.assertDetects(files, "no lang attribute")
 
 
+class CopyButtonFallbackTest(unittest.TestCase):
+    """Structural check only: the test environment has no JavaScript runtime, so the shipped file is read as text.
+
+    A rejected ``navigator.clipboard.writeText()`` must take the same select-and-``execCommand`` path as a browser
+    without the Clipboard API; otherwise the button asks for Ctrl+C with nothing selected.
+    """
+
+    def setUp(self) -> None:
+        self.js = (ROOT / "generator" / "templates" / "docs" / "search.js").read_text(encoding="utf-8")
+
+    def test_a_rejected_clipboard_write_runs_the_selection_fallback(self) -> None:
+        fallback = re.search(r"var (\w+) = function \(\) \{(.*?)\n        \};", self.js, re.S)
+        self.assertIsNotNone(fallback, "the selection fallback is not a single named local function")
+        name, body = fallback.group(1), fallback.group(2)
+        self.assertIn("getSelection", body)
+        self.assertIn("addRange", body)
+        self.assertIn('execCommand("copy")', body)
+        self.assertEqual(self.js.count('execCommand("copy")'), 1, "the copy fallback must exist exactly once")
+        write = re.search(r"writeText\(text\)\.then\((.*?)\);\n", self.js, re.S)
+        self.assertIsNotNone(write)
+        handlers = write.group(1)
+        rejected = handlers.split("function () { done(true); },", 1)[1]
+        self.assertIn("%s()" % name, rejected)
+        self.assertNotIn("done(false)", rejected)
+        self.assertEqual(self.js.count("%s()" % name), 2, "called for a rejection and for a missing Clipboard API")
+
+
 class LiveCopyTest(unittest.TestCase):
     """A real package copy whose catalog gained a setting without effect text fails `docs --check`."""
 

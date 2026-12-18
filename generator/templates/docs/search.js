@@ -20,18 +20,21 @@
           button.textContent = ok ? "Copied" : "Press Ctrl+C";
           window.setTimeout(function () { button.textContent = "Copy"; }, 2000);
         };
+        var selectAndCopy = function () {
+          var range = document.createRange();
+          range.selectNodeContents(pre);
+          var sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          var ok = false;
+          try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+          done(ok);
+        };
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+          navigator.clipboard.writeText(text).then(function () { done(true); }, function () { selectAndCopy(); });
           return;
         }
-        var range = document.createRange();
-        range.selectNodeContents(pre);
-        var sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(range);
-        var ok = false;
-        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-        done(ok);
+        selectAndCopy();
       });
       wrap.appendChild(button);
     });

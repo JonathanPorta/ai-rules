@@ -159,13 +159,13 @@ def run_engine(mode: str, *, catalog: Any, resolved: Any, consumer_root: Path, p
                config_input: Optional[ConfigInput] = None, repair_options: Sequence[str] = ()) -> int:
     root = str(consumer_root)
     desired = render(catalog, Path(package_root), resolved.config)
-    old = load_manifest(Path(consumer_root))
+    old = load_manifest(Path(consumer_root), Path(package_root))
     journal = os.path.lexists(os.path.join(root, JOURNAL_REL))
     if journal and mode in ("dry-run", "check"):
         load_journal(root)  # an unusable journal is blocked (3), not reported as plain drift
     if mode == "apply":
         recover(root, stderr)
-        old = load_manifest(Path(consumer_root))
+        old = load_manifest(Path(consumer_root), Path(package_root))
         journal = False
     if mode in ("apply", "dry-run") and old is None:
         clash = optional_rule_conflicts(catalog, resolved, Path(package_root))
