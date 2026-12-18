@@ -32,7 +32,7 @@ from . import GENERATED_DIR
 from .errors import BlockedError
 from .manifest import JOURNAL_REL, MANIFEST_REL, allowed_destination, path_problem, sha256_bytes
 from .configio import is_config_destination
-from .plan import UNCHANGED, Action, Plan, _parent_problem, config_state, fingerprint
+from .plan import UNCHANGED, Action, Plan, _parent_problem, config_state
 
 TMP_SUFFIX = ".ai-rules-tmp"
 CREATE_KINDS = ("create",)
@@ -47,6 +47,10 @@ class _ParentChanged(_Concurrent):
     """A parent directory of a path this run writes became a symlink or stopped being a directory."""
 
 
+class _NotRegular(_Concurrent):
+    """A path that must hold a regular file holds something else (a FIFO, a device, a link swapped in)."""
+
+
 class _Injected(OSError):
     pass
 
@@ -58,6 +62,9 @@ def tmp_path(path: str, token: str) -> str:
     """A staging name next to ``path``. ``token`` is random per run, so a user file never collides with it."""
     return os.path.join(os.path.dirname(path), "." + os.path.basename(path) + "." + token + TMP_SUFFIX)
 
+
+#: (st_dev, st_ino, ctime_ns or None, link target or None): who a staging object is
+_Ident = Tuple[int, int, Optional[int], Optional[str]]
 
 _O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _O_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
@@ -117,18 +124,37 @@ class _Dir:
             return os.readlink(self._p(name))
         return os.readlink(name, dir_fd=self.fd)
 
-    def read_bytes(self, name: str) -> bytes:
+    def read_regular(self, name: str, keep_open: bool = False) -> Tuple[bytes, _Ident, Optional[int]]:
+        """Read a regular file from the descriptor that was opened (non-blocking, never following a link).
+
+        The type is checked on the OPEN descriptor, so a FIFO swapped in after any earlier lstat cannot hang the
+        read. Returns the bytes, the object's identity and, with ``keep_open``, the descriptor (the caller closes
+        it; holding it stops the inode number from being reused while the identity is in use).
+        """
         flags = os.O_RDONLY | _O_NOFOLLOW | _O_NONBLOCK | _O_CLOEXEC
         try:
             fd = os.open(self._p(name), flags) if self.fd is None else os.open(name, flags, dir_fd=self.fd)
         except OSError as exc:
             if exc.errno == errno.ELOOP:
-                raise _Concurrent(self.display(name))
+                raise _NotRegular(self.display(name))
             raise
-        with os.fdopen(fd, "rb") as handle:
-            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-                raise _Concurrent(self.display(name))
-            return handle.read()
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                raise _NotRegular(self.display(name))
+            with os.fdopen(os.dup(fd), "rb") as handle:
+                data = handle.read()
+        except BaseException:
+            os.close(fd)
+            raise
+        ident = (st.st_dev, st.st_ino, st.st_ctime_ns, None)
+        if keep_open:
+            return data, ident, fd
+        os.close(fd)
+        return data, ident, None
+
+    def read_bytes(self, name: str) -> bytes:
+        return self.read_regular(name)[0]
 
     def fingerprint(self, name: str) -> str:
         """The same classification as ``plan.fingerprint``, resolved through this handle."""
@@ -141,7 +167,10 @@ class _Dir:
         if stat.S_ISLNK(st.st_mode):
             return "link:" + self.readlink(name)
         if stat.S_ISREG(st.st_mode):
-            return "file:" + sha256_bytes(self.read_bytes(name))
+            try:
+                return "file:" + sha256_bytes(self.read_bytes(name))
+            except _NotRegular:
+                return "other"  # swapped for a FIFO, device or link while we looked
         if stat.S_ISDIR(st.st_mode):
             return "dir"
         return "other"
@@ -157,15 +186,25 @@ class _Dir:
             raise FileExistsError(errno.EEXIST, "staging name %s already exists (not created by this run, "
                                                 "left untouched)" % self.display(name))
 
-    def write_excl(self, name: str, data: bytes, mode: int, created: Callable[["_Dir", str], None]) -> None:
-        """Create ``name`` exclusively, tell ``created`` the moment it exists, then fill it and set its mode."""
+    def write_excl(self, name: str, data: bytes, mode: int, created: Callable[["_Dir", str, List[_Ident]], None]
+                   ) -> _Ident:
+        """Create ``name`` exclusively, tell ``created`` the moment it exists, then fill it and set its mode.
+
+        ``created`` receives a one-item list holding the identity of THE object this call created; it is refined
+        (ctime added) once the file is complete, and it is what ``unlink_owned`` later checks.
+        """
         fd = self.open_excl(name)
-        created(self, name)
+        st = os.fstat(fd)
+        box: List[_Ident] = [(st.st_dev, st.st_ino, None, None)]
+        created(self, name, box)
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
             os.fchmod(handle.fileno(), mode)
+            final = os.fstat(handle.fileno())
+        box[0] = (final.st_dev, final.st_ino, final.st_ctime_ns, None)
+        return box[0]
 
     def replace(self, src: str, dst: str) -> None:
         if self.fd is None:
@@ -179,11 +218,74 @@ class _Dir:
         else:
             os.unlink(name, dir_fd=self.fd)
 
-    def symlink(self, target: str, name: str) -> None:
+    def symlink(self, target: str, name: str) -> _Ident:
+        """Create a symlink and return its identity (the link object itself, never what it points to)."""
         if self.fd is None:
             os.symlink(target, self._p(name))
         else:
             os.symlink(target, name, dir_fd=self.fd)
+        st = self.lstat(name)
+        return (st.st_dev, st.st_ino, st.st_ctime_ns, target)
+
+    def unlink_owned(self, name: str, ident: _Ident) -> str:
+        """Remove ``name`` only if it is still the object whose identity ``ident`` records.
+
+        Returns ``"removed"``, ``"absent"`` or ``"foreign"`` (something else is there now: left untouched). The
+        last step before the unlink is an lstat through this handle. Residual: POSIX has no compare-and-unlink, so
+        a replacement between that lstat and the unlink call itself cannot be excluded; nothing here pretends
+        otherwise, and no extra layer would do more than move that window.
+        """
+        try:
+            target = self.readlink(name) if ident[3] is not None else None
+            st = self.lstat(name)
+        except FileNotFoundError:
+            return "absent"
+        except OSError:
+            return "foreign"  # e.g. no longer a link
+        same = (st.st_dev, st.st_ino) == (ident[0], ident[1]) and (ident[2] is None or st.st_ctime_ns == ident[2])
+        if ident[3] is not None:
+            same = same and stat.S_ISLNK(st.st_mode) and target == ident[3]
+        else:
+            same = same and stat.S_ISREG(st.st_mode)
+        if not same:
+            return "foreign"
+        try:
+            self.unlink(name)
+        except FileNotFoundError:
+            return "absent"
+        return "removed"
+
+    def remove_recorded(self, name: str, states: List[str]) -> str:
+        """Recovery: validate ``name`` against the journal's recorded states and unlink THAT object.
+
+        A file is read from the open descriptor, which stays open (so its inode cannot be recycled) while its
+        identity goes to ``unlink_owned``. Returns ``"absent"``, ``"removed"``, ``"foreign"`` (replaced after the
+        check) or ``"mismatch"`` (not what the journal recorded). Nothing foreign is ever unlinked.
+        """
+        fd: Optional[int] = None
+        try:
+            try:
+                st = self.lstat(name)
+                if stat.S_ISLNK(st.st_mode):
+                    target = self.readlink(name)
+                    current, ident = "link:" + target, (st.st_dev, st.st_ino, st.st_ctime_ns, target)
+                elif stat.S_ISREG(st.st_mode):
+                    data, ident, fd = self.read_regular(name, keep_open=True)
+                    current = "file:" + sha256_bytes(data)
+                else:
+                    return "mismatch"
+            except FileNotFoundError:
+                return "absent"
+            except _NotRegular:
+                return "mismatch"
+            except OSError:
+                return "foreign"
+            if current not in states:
+                return "mismatch"
+            return self.unlink_owned(name, ident)
+        finally:
+            if fd is not None:
+                os.close(fd)
 
     def mkdir(self, name: str) -> None:
         if self.fd is None:
@@ -412,6 +514,11 @@ def load_journal(root: str) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
 
     Returns ``None`` when there is no journal; raises ``BlockedError`` when it cannot be trusted.
     """
+    loaded = _load_journal(root)
+    return None if loaded is None else (loaded[0], loaded[1])
+
+
+def _load_journal(root: str) -> Optional[Tuple[str, List[Dict[str, Any]], _Ident]]:
     journal = os.path.join(root, JOURNAL_REL)
     if not os.path.lexists(journal):
         return None
@@ -426,52 +533,68 @@ def load_journal(root: str) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
         _guard(root, journal)
     except _ParentChanged as exc:
         raise unsafe(str(exc))
-    if not stat.S_ISREG(os.lstat(journal).st_mode):
-        raise unsafe("the journal is not a regular file")
-    try:
-        with open(journal, "rb") as handle:
-            data = json.loads(handle.read().decode("utf-8"))
-        problem = _journal_problem(data)
-        if problem:
-            raise ValueError(problem)
-    except (OSError, ValueError, RecursionError) as exc:  # ValueError covers bad JSON and bad UTF-8
-        raise BlockedError(
-            "an interrupted generate left %s but it cannot be read (%s). Recovery: inspect the generated files "
-            "with git status and git diff, delete %s, then rerun generate" % (JOURNAL_REL, exc, JOURNAL_REL))
-    token, entries = data["token"], data["entries"]
-    for item in entries:  # every path recovery could touch must sit below real directories
-        for name in [item["path"]] + [st["name"] for st in item["staging"]]:
+    with _Tree(root) as tree:
+        try:
             try:
-                _guard(root, os.path.join(root, name))
-            except _ParentChanged as exc:
-                raise unsafe(str(exc))
-    bad: List[str] = []
-    for item in entries:  # a staging file is ours only if name, destination and content all match the journal
-        for staged in item["staging"]:
-            expected = os.path.relpath(tmp_path(os.path.join(root, item["path"]), token), root).replace(os.sep, "/")
-            if staged["name"] != expected or not _destination_allowed(item):
-                bad.append("  %s: not the staging name of %s for run %s" % (staged["name"], item["path"], token))
-                continue
-            current = fingerprint(os.path.join(root, staged["name"]))
-            if current != "absent" and current not in staged["states"]:
-                bad.append("  %s: found %s, the journal recorded %s" % (
-                    staged["name"], current, " / ".join(staged["states"])))
+                bound, name = tree.locate(journal)
+                raw, ident, _ = bound.read_regular(name)  # non-blocking open, type checked on the descriptor
+            except _NotRegular:
+                raise unsafe("the journal is not a regular file")
+            except FileNotFoundError:
+                return None
+            data = json.loads(raw.decode("utf-8"))
+            problem = _journal_problem(data)
+            if problem:
+                raise ValueError(problem)
+        except (OSError, ValueError, RecursionError) as exc:  # ValueError covers bad JSON and bad UTF-8
+            raise BlockedError(
+                "an interrupted generate left %s but it cannot be read (%s). Recovery: inspect the generated files "
+                "with git status and git diff, delete %s, then rerun generate" % (JOURNAL_REL, exc, JOURNAL_REL))
+        except _ParentChanged as exc:
+            raise unsafe(str(exc))
+        token, entries = data["token"], data["entries"]
+        for item in entries:  # every path recovery could touch must sit below real directories
+            for name in [item["path"]] + [st["name"] for st in item["staging"]]:
+                try:
+                    _guard(root, os.path.join(root, name))
+                except _ParentChanged as exc:
+                    raise unsafe(str(exc))
+        bad: List[str] = []
+        for item in entries:  # a staging file is ours only if name, destination and content all match the journal
+            for staged in item["staging"]:
+                expected = os.path.relpath(tmp_path(os.path.join(root, item["path"]), token),
+                                           root).replace(os.sep, "/")
+                if staged["name"] != expected or not _destination_allowed(item):
+                    bad.append("  %s: not the staging name of %s for run %s" % (staged["name"], item["path"], token))
+                    continue
+                try:
+                    current = tree.fingerprint(os.path.join(root, staged["name"]))
+                except _ParentChanged as exc:
+                    raise unsafe(str(exc))
+                if current != "absent" and current not in staged["states"]:
+                    bad.append("  %s: found %s, the journal recorded %s" % (
+                        staged["name"], current, " / ".join(staged["states"])))
     if bad:
         raise BlockedError(
             "an interrupted generate left %s but some files it names as staging files are not what it wrote:\n%s\n"
             "Nothing was changed and none of them were deleted. Recovery: inspect each path above (they may be "
             "your files), delete %s, remove only the staging files you recognise as stale, then rerun generate"
             % (JOURNAL_REL, "\n".join(bad), JOURNAL_REL))
-    return token, entries
+    return token, entries, (ident[0], ident[1], None, None)
 
 
 def recover(root: str, stderr: TextIO) -> None:
-    """Handle a journal left by an interrupted run; raises ``BlockedError`` when unsafe."""
-    loaded = load_journal(root)
+    """Handle a journal left by an interrupted run; raises ``BlockedError`` when unsafe.
+
+    Every staging file is validated and unlinked as one object (``_Dir.remove_recorded``). If one turns out to
+    have been replaced since it was checked, the others are still removed, the journal is KEPT, and the run
+    blocks (exit 3) naming the foreign path. Once the user moves it aside a rerun completes.
+    """
+    loaded = _load_journal(root)
     if loaded is None:
         return
     journal = os.path.join(root, JOURNAL_REL)
-    _, entries = loaded
+    _, entries, journal_ident = loaded
     with _Tree(root) as tree:
         unknown: List[str] = []
         for item in entries:
@@ -486,21 +609,26 @@ def recover(root: str, stderr: TextIO) -> None:
                 "Recovery: inspect each path above (git diff shows your changes), keep or discard the change by "
                 "hand, delete %s, then rerun generate. Nothing was changed by this run."
                 % (JOURNAL_REL, "\n".join(unknown), JOURNAL_REL))
+        foreign: List[str] = []
         try:
-            for item in entries:  # validated above; each is re-checked through its bound directory right here
+            for item in entries:  # validated above; each is re-validated and unlinked as ONE object right here
                 for staged in item["staging"]:
-                    bound, name = tree.locate(os.path.join(root, staged["name"]))
-                    current = bound.fingerprint(name)
-                    if current == "absent":
+                    try:
+                        bound, name = tree.locate(os.path.join(root, staged["name"]))
+                    except FileNotFoundError:
                         continue
-                    if current not in staged["states"]:
-                        raise BlockedError(
-                            "an interrupted generate left %s but %s changed while recovery was running (found %s). "
-                            "Nothing further was removed. Recovery: inspect it, delete %s, then rerun generate"
-                            % (JOURNAL_REL, staged["name"], current, JOURNAL_REL))
-                    bound.unlink(name)
+                    if bound.remove_recorded(name, staged["states"]) in ("foreign", "mismatch"):
+                        foreign.append("  " + staged["name"])
+            if foreign:
+                raise BlockedError(
+                    "an interrupted generate left %s and these staging files are no longer what it wrote (replaced "
+                    "or changed while recovery was running), so they were left untouched:\n%s\nEvery other staging "
+                    "file was removed and %s was kept. Recovery: move or delete the path(s) above, then rerun "
+                    "generate" % (JOURNAL_REL, "\n".join(foreign), JOURNAL_REL))
             bound, name = tree.locate(journal)
-            bound.unlink(name)
+            if bound.unlink_owned(name, journal_ident) == "foreign":
+                raise BlockedError("an interrupted generate left %s but it was replaced while recovery was running; "
+                                   "it was left untouched. Recovery: inspect it, then rerun generate" % JOURNAL_REL)
         except _ParentChanged as exc:
             raise BlockedError("an interrupted generate left %s but recovery refuses to touch anything: %s. "
                                "Recovery: replace the symlink or odd path with a real directory, delete %s, then "
@@ -530,7 +658,8 @@ class _Run:
         self.token = secrets.token_hex(8)
         self.tree = _Tree(root)
         self.created_dirs: List[str] = []
-        self.tmps: List[Tuple[_Dir, str]] = []  # staging objects whose exclusive create succeeded in THIS run
+        self.tmps: List[Tuple[_Dir, str, List[_Ident]]] = []  # staging objects THIS run created, with identity
+        self.journal_ident: Optional[_Ident] = None
         self.executed: List[_Rec] = []
         self.journal_body: Optional[bytes] = None
         self.outcomes: Dict[str, str] = {}
@@ -544,11 +673,11 @@ class _Run:
     def tmp_name(self, name: str) -> str:
         return "." + name + "." + self.token + TMP_SUFFIX
 
-    def track(self, bound: _Dir, name: str) -> None:
-        self.tmps.append((bound, name))
+    def track(self, bound: _Dir, name: str, box: List[_Ident]) -> None:
+        self.tmps.append((bound, name, box))
 
     def untrack(self, bound: _Dir, name: str) -> None:
-        self.tmps = [(d, n) for d, n in self.tmps if not (d is bound and n == name)]
+        self.tmps = [(d, n, b) for d, n, b in self.tmps if not (d is bound and n == name)]
 
     def ensure_parent(self, path: str) -> None:
         self.tree.dir(os.path.dirname(path), created=self.created_dirs)
@@ -605,8 +734,7 @@ def _step(run: _Run, op: Action, new_bytes: Optional[bytes]) -> str:
         use_copy = bool(fallback) and os.environ.get("AI_RULES_FORCE_COPY_FALLBACK") == "1"
         if not use_copy:
             try:
-                bound.symlink(str(op.new_link), tmp)
-                run.track(bound, tmp)
+                run.track(bound, tmp, [bound.symlink(str(op.new_link), tmp)])
             except FileExistsError:
                 raise FileExistsError(errno.EEXIST, "staging name %s already exists (not created by this run, "
                                                     "left untouched)" % bound.display(tmp))
@@ -639,8 +767,7 @@ def _restore(run: _Run, rec: _Rec, bound: _Dir, name: str) -> None:
     if rec.backup[0] == "file":
         bound.write_excl(tmp, rec.backup[1], rec.backup[2], run.track)
     else:
-        bound.symlink(rec.backup[1], tmp)
-        run.track(bound, tmp)
+        run.track(bound, tmp, [bound.symlink(rec.backup[1], tmp)])
     bound.replace(tmp, name)
     run.untrack(bound, tmp)
 
@@ -678,14 +805,17 @@ def _rollback(run: _Run, stderr: TextIO, journal: str) -> bool:
         except (OSError, _Concurrent) as exc:
             stderr.write("could not restore %s: %s\n" % (rec.op.path, exc))
             clean = False
-    for bound, name in list(run.tmps):
+    for bound, name, box in list(run.tmps):
         try:
-            bound.unlink(name)
-            run.untrack(bound, name)
-        except FileNotFoundError:
-            run.untrack(bound, name)
+            verdict = bound.unlink_owned(name, box[0])  # only the object this run created, if it is still there
         except OSError as exc:
             stderr.write("could not remove staging file %s: %s\n" % (bound.display(name), exc))
+            clean = False
+            continue
+        run.untrack(bound, name)
+        if verdict == "foreign":
+            stderr.write("staging file %s was replaced by something else after this run created it; it was left "
+                         "untouched\n" % bound.display(name))
             clean = False
     journal_dir = os.path.dirname(journal)
 
@@ -714,8 +844,10 @@ def _rollback(run: _Run, stderr: TextIO, journal: str) -> bool:
         try:
             bound, name = run.tree.locate(journal)
             current = bound.fingerprint(name)
-            if current == "file:" + sha256_bytes(run.journal_body):
-                bound.unlink(name)
+            if current == "file:" + sha256_bytes(run.journal_body) and run.journal_ident is not None:
+                if bound.unlink_owned(name, run.journal_ident) == "foreign":
+                    stderr.write("not removed (not the journal this run wrote): %s\n" % JOURNAL_REL)
+                    clean = False
             elif current != "absent":
                 stderr.write("not removed (not the journal this run wrote): %s\n" % JOURNAL_REL)
                 clean = False
@@ -805,7 +937,8 @@ def _apply(run: _Run, ops: List[Action], all_ops: List[Action], manifest: Action
     body = (json.dumps({"format": JOURNAL_FORMAT, "token": run.token, "entries": entries}, indent=2) + "\n"
             ).encode("utf-8")
     jdir, jname = run.tree.locate(journal)
-    jdir.write_excl(run.tmp_name(jname), body, 0o644, run.track)
+    staged = jdir.write_excl(run.tmp_name(jname), body, 0o644, run.track)
+    run.journal_ident = (staged[0], staged[1], None, None)  # a rename changes ctime, not the inode
     run.journal_body = body  # from here on a journal at the journal path with these bytes is this run's
     jdir.replace(run.tmp_name(jname), jname)
     run.untrack(jdir, run.tmp_name(jname))
@@ -826,7 +959,8 @@ def _apply(run: _Run, ops: List[Action], all_ops: List[Action], manifest: Action
             manifest.new_bytes = final
             _step(run, manifest, final)
     _prune(run, [o for o in ops if o.delete])
-    jdir.unlink(jname)
+    if jdir.unlink_owned(jname, run.journal_ident) == "foreign":
+        raise _Concurrent(JOURNAL_REL)
 
 
 def _fail(run: _Run, exc: BaseException, stderr: TextIO, journal: str) -> None:

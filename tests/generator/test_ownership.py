@@ -2201,6 +2201,264 @@ class RollbackTruth(Base):
         self.assertEqual(self.read("CLAUDE.md"), b"edited meanwhile\n")
 
 
+# ---------------------------------------------------------------------------
+# Round 5: a staging object is removed only if this run created it and still owns it
+# ---------------------------------------------------------------------------
+
+USER_BYTES = b"user bytes that must survive\n"
+USER_MODE = 0o640
+
+STAGING_KINDS = {
+    "journal staging": dict(create="write_excl", prefix="..apply-journal.json.", fail="replace"),
+    "content staging": dict(create="write_excl", prefix=".routes.json.", fail_after="0"),
+    "manifest staging": dict(create="write_excl", prefix=".manifest.json.", fail="replace"),
+    "config staging": dict(create="write_excl", prefix=".ai-rules.yaml.", fail_after="0", init=True),
+    "symlink staging": dict(create="symlink", prefix=".prd-authoring.", fail="replace"),
+    "fallback-copy staging": dict(create="write_excl", prefix=".implementer-cloud.agent.md.", fail="replace",
+                                  env={"AI_RULES_FORCE_COPY_FALLBACK": "1"}),
+}
+
+
+def put_user_object(path, data=USER_BYTES, mode=USER_MODE):
+    """Replace whatever is at ``path`` with a user's regular file (real os calls, no handle)."""
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    fd = _REAL_OS["open"](path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as handle:
+        handle.write(data)
+        os.fchmod(handle.fileno(), mode)
+
+
+class StagingOwnership(Base):
+    """One rule for every staging removal: only the object this run created, still there, is unlinked."""
+
+    def argv(self, kind):
+        if kind.get("init"):
+            (self.root / "conf").mkdir(exist_ok=True)
+            return ["init", "--yes", "--config", "conf/ai-rules.yaml"]
+        return ["generate"]
+
+    def run_replaced_after_creation(self, label, kind, identical=False):
+        env = dict(kind.get("env", {}))
+        if "fail_after" in kind:
+            env["AI_RULES_FAIL_AFTER"] = kind["fail_after"]
+        prefix, created = kind["prefix"], kind["create"]
+        seen = {"path": None}
+        real_create = getattr(A._Dir, created)
+        real_replace = A._Dir.replace
+
+        def create(bound, *args, **kwargs):
+            result = real_create(bound, *args, **kwargs)
+            name = args[0] if created == "write_excl" else args[1]
+            if seen["path"] is None and name.startswith(prefix) and name.endswith(TOKEN + ".ai-rules-tmp"):
+                seen["path"] = os.path.join(bound.path, name)
+                data = args[1] if (identical and created == "write_excl") else USER_BYTES
+                put_user_object(seen["path"], data, USER_MODE)
+            return result
+
+        def replace(bound, src, dst):
+            if kind.get("fail") == "replace" and src.startswith(prefix) and src.endswith(TOKEN + ".ai-rules-tmp"):
+                raise OSError(5, "injected failure at replace")
+            return real_replace(bound, src, dst)
+
+        with mock.patch.object(A._Dir, created, create), mock.patch.object(A._Dir, "replace", replace), \
+                mock.patch.object(A.secrets, "token_hex", return_value=TOKEN):
+            code, out, err = self.gen(*self.argv(kind), env=env)
+        self.assertIsNotNone(seen["path"], "%s: the staging object was never created" % label)
+        rel = os.path.relpath(os.path.realpath(seen["path"]), os.path.realpath(str(self.root)))
+        self.assertEqual(code, 3, (label, out[-200:], err[-500:]))
+        self.assertNotIn("Traceback", err)
+        return seen["path"], rel, err
+
+    def test_a_replacement_after_creation_survives_rollback_with_bytes_and_mode(self):
+        for label, kind in STAGING_KINDS.items():
+            with self.subTest(label):
+                self.tmp.cleanup()
+                self.tmp = tempfile.TemporaryDirectory(prefix="ai-rules-own-")
+                self.base = Path(self.tmp.name)
+                self.root = E.make_consumer(self.base)
+                path, rel, err = self.run_replaced_after_creation(label, kind)
+                st = os.lstat(path)
+                self.assertEqual(Path(path).read_bytes(), USER_BYTES, label)
+                self.assertEqual(st.st_mode & 0o777, USER_MODE, label)
+                self.assertIn(rel, err, label)
+                self.assertIn("replaced by something else", err, label)
+                self.assertNotIn("nothing was changed", err, label)
+                self.assertIn("rollback was incomplete", err, label)
+
+    def test_a_replacement_with_identical_bytes_still_survives_rollback(self):
+        for label in ("content staging", "manifest staging", "journal staging"):
+            with self.subTest(label):
+                self.tmp.cleanup()
+                self.tmp = tempfile.TemporaryDirectory(prefix="ai-rules-own-")
+                self.base = Path(self.tmp.name)
+                self.root = E.make_consumer(self.base)
+                path, rel, err = self.run_replaced_after_creation(label, STAGING_KINDS[label], identical=True)
+                self.assertTrue(os.path.lexists(path), "identity, not content, decides: %s was deleted" % rel)
+                self.assertEqual(os.lstat(path).st_mode & 0o777, USER_MODE)
+                self.assertNotIn("nothing was changed", err)
+
+    def test_a_rerun_after_moving_the_foreign_file_aside_completes_and_checks_clean(self):
+        for label in ("content staging", "manifest staging", "symlink staging", "fallback-copy staging"):
+            with self.subTest(label):
+                self.tmp.cleanup()
+                self.tmp = tempfile.TemporaryDirectory(prefix="ai-rules-own-")
+                self.base = Path(self.tmp.name)
+                self.root = E.make_consumer(self.base)
+                kind = STAGING_KINDS[label]
+                path, rel, err = self.run_replaced_after_creation(label, kind)
+                self.assertTrue((self.root / JOURNAL_REL).exists(), "an unverified rollback keeps the journal")
+                refused = self.gen("generate")
+                self.assertEqual(refused[0], 3, refused[2][-400:])
+                self.assertIn(rel, refused[2])
+                self.assertEqual(Path(path).read_bytes(), USER_BYTES)
+                os.rename(path, str(self.base / "moved-aside"))
+                self.assertEqual(self.gen("generate", env=kind.get("env"))[0], 0)
+                self.clean()
+
+    def crash_leaving(self, label):
+        """An interrupted run (rollback skipped) that leaves staging objects of the given kind."""
+        kind = STAGING_KINDS[label]
+        env = {"AI_RULES_SKIP_ROLLBACK": "1"}
+        env.update(kind.get("env", {}))
+        real_replace = A._Dir.replace
+        prefix = kind["prefix"]
+
+        def replace(bound, src, dst):
+            if "fail_after" not in kind and src.startswith(prefix) and src.endswith(TOKEN + ".ai-rules-tmp"):
+                raise OSError(5, "injected failure at replace")
+            return real_replace(bound, src, dst)
+
+        if "fail_after" in kind:
+            env["AI_RULES_FAIL_AFTER"] = "9"
+        with mock.patch.object(A._Dir, "replace", replace), mock.patch.object(A.secrets, "token_hex",
+                                                                               return_value=TOKEN):
+            code = self.gen("generate", env=env)[0]
+        self.assertEqual(code, 3)
+        found = sorted(p for p in E.file_view(self.root) if p.endswith(TOKEN + ".ai-rules-tmp")
+                       and os.path.basename(p).startswith(prefix if "fail_after" not in kind else "."))
+        self.assertTrue(found, "no staging object left behind")
+        return kind, found[0]
+
+    def recover_with_swap(self, rel, kind):
+        """Swap ``rel`` for a user file after recovery validated it and before it removes it."""
+        name = os.path.basename(rel)
+        hits = {"n": 0}
+        attr = "unlink_owned" if hasattr(A._Dir, "unlink_owned") else "unlink"
+        real = getattr(A._Dir, attr)
+
+        def hook(bound, target, *args, **kwargs):
+            if target == name and hits["n"] == 0:
+                hits["n"] += 1
+                put_user_object(os.path.join(bound.path, target))
+            return real(bound, target, *args, **kwargs)
+
+        with mock.patch.object(A._Dir, attr, hook):
+            result = self.gen("generate", env=kind.get("env"))
+        self.assertEqual(hits["n"], 1, "the swap never happened")
+        return result
+
+    def test_a_replacement_after_recovery_validated_a_file_survives(self):
+        kind, rel = self.crash_leaving("content staging")
+        code, out, err = self.recover_with_swap(rel, kind)
+        self.assertEqual(code, 3, (out[-200:], err[-500:]))
+        self.assertNotIn("Traceback", err)
+        path = self.root / rel
+        self.assertEqual(path.read_bytes(), USER_BYTES)
+        self.assertEqual(os.lstat(str(path)).st_mode & 0o777, USER_MODE)
+        self.assertIn(rel, err)
+        self.assertTrue((self.root / JOURNAL_REL).exists(), "the journal is kept until every staging file is settled")
+        os.rename(str(path), str(self.base / "moved-aside"))
+        self.assertEqual(self.gen("generate")[0], 0)
+        self.clean()
+        self.no_staging_leftovers()
+
+    def test_a_replacement_after_recovery_validated_a_symlink_survives(self):
+        kind, rel = self.crash_leaving("symlink staging")
+        self.assertTrue(os.path.islink(str(self.root / rel)))
+        code, out, err = self.recover_with_swap(rel, kind)
+        self.assertEqual(code, 3, (out[-200:], err[-500:]))
+        path = self.root / rel
+        self.assertFalse(os.path.islink(str(path)))
+        self.assertEqual(path.read_bytes(), USER_BYTES)
+        self.assertEqual(os.lstat(str(path)).st_mode & 0o777, USER_MODE)
+        self.assertIn(rel, err)
+        os.rename(str(path), str(self.base / "moved-aside"))
+        self.assertEqual(self.gen("generate")[0], 0)
+        self.clean()
+
+    def test_unchanged_interrupted_runs_still_recover_at_several_crash_points(self):
+        for label in ("content staging", "symlink staging", "manifest staging"):
+            with self.subTest(label):
+                self.tmp.cleanup()
+                self.tmp = tempfile.TemporaryDirectory(prefix="ai-rules-own-")
+                self.base = Path(self.tmp.name)
+                self.root = E.make_consumer(self.base)
+                kind, rel = self.crash_leaving(label)
+                code, out, err = self.gen("generate", env=kind.get("env"))
+                self.assertEqual(code, 0, err[-400:])
+                self.clean()
+                self.no_staging_leftovers()
+
+
+class JournalReadIsNonBlocking(Base):
+    """F6: a FIFO swapped in at the open of the journal must not hang any mode."""
+
+    def crash(self):
+        self.assertEqual(self.gen("generate", env={"AI_RULES_FAIL_AFTER": "5", "AI_RULES_SKIP_ROLLBACK": "1"})[0], 3)
+        self.assertTrue((self.root / JOURNAL_REL).exists())
+
+    def run_with_fifo(self, argv):
+        import signal
+        journal = str(self.root / JOURNAL_REL)
+        real = os.open
+        state = {"swapped": False}
+
+        def opener(path, flags, *args, **kwargs):
+            if not state["swapped"] and os.path.basename(str(path)) == ".apply-journal.json" \
+                    and not flags & os.O_CREAT:
+                state["swapped"] = True
+                os.unlink(journal)
+                os.mkfifo(journal)
+            return real(path, flags, *args, **kwargs)
+
+        class Hung(BaseException):
+            pass
+
+        def alarm(signum, frame):
+            raise Hung()
+
+        old = signal.signal(signal.SIGALRM, alarm)
+        signal.alarm(10)
+        try:
+            with mock.patch.object(os, "open", opener):
+                return self.gen(*argv)
+        except Hung:
+            self.fail("%s hung on a FIFO swapped in for the journal" % list(argv))
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, old)
+            self.assertTrue(state["swapped"], "the swap never happened")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs mkfifo")
+    def test_every_mode_returns_promptly_when_the_journal_becomes_a_fifo(self):
+        for argv in (["generate"], ["generate", "--check"], ["generate", "--dry-run"]):
+            with self.subTest(argv=argv):
+                self.tmp.cleanup()
+                self.tmp = tempfile.TemporaryDirectory(prefix="ai-rules-own-")
+                self.base = Path(self.tmp.name)
+                self.root = E.make_consumer(self.base)
+                self.crash()
+                code, out, err = self.run_with_fifo(argv)
+                self.assertEqual(code, 3, (out[-200:], err[-500:]))
+                self.assertNotIn("Traceback", err)
+                self.assertIn(JOURNAL_REL, err)
+                import stat as _stat
+                self.assertTrue(_stat.S_ISFIFO(os.lstat(str(self.root / JOURNAL_REL)).st_mode))
+
+
 class StaticBoundary(unittest.TestCase):
     """apply.py may mutate the consumer only inside the bound-directory classes."""
 
@@ -2253,6 +2511,27 @@ class StaticBoundary(unittest.TestCase):
             if isinstance(node, ast.ImportFrom) and node.module:
                 names.add(node.module.split(".")[0])
         self.assertEqual(names & self.FORBIDDEN_IMPORTS, set())
+
+    def test_no_staging_object_is_unlinked_except_through_unlink_owned(self):
+        import ast
+        tree = self.tree()
+        sites = []
+
+        def visit(node, scope):
+            if isinstance(node, (ast.ClassDef, ast.FunctionDef)):
+                scope = scope + [node.name]
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "unlink":
+                sites.append(".".join(scope))
+            for child in ast.iter_child_nodes(node):
+                visit(child, scope)
+
+        visit(tree, [])
+        # destination removals of a deselected output and the rollback of a created destination: they act on
+        # content-fingerprinted destinations, never on a staging name
+        allowed = {"_Dir.unlink", "_Dir.unlink_owned", "_step", "_restore"}
+        stray = sorted(set(sites) - allowed)
+        self.assertEqual(stray, [], "an unlink outside unlink_owned, the destination steps and the primitive")
+        self.assertIn("_Dir.unlink_owned", sites)
 
     def test_the_abstraction_exists_and_uses_directory_handles(self):
         inside = [c for c, scope, _ in self.calls() if scope and scope[0] in self.ALLOWED]
