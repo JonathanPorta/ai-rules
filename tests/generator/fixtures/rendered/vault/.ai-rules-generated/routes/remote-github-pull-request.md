@@ -9,7 +9,7 @@ Load only these files, in this order:
 - [rules/09-git-and-publication-boundaries.md](../rules/09-git-and-publication-boundaries.md): publication and merge authority
 - [rules/10-branch-pr-commit-conventions.md](../rules/10-branch-pr-commit-conventions.md): branch names, pull request titles and commit prefixes
 
-Load no other rule, role or skill unless a platform limit requires it. They ask for files and steps that this route prohibits.
+Load no other rule, role or skill unless a platform limit requires it. They ask for files and steps that this route prohibits. The one exception is credential work: the section below sends you to a single section of Rule 07, and only for that work.
 
 ## Credential work
 

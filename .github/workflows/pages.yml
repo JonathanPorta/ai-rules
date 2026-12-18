@@ -19,10 +19,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -53,6 +49,11 @@ jobs:
     permissions:
       pages: write
       id-token: write
+    # Only deployments queue behind one another. A workflow-level group would
+    # let a pull request build cancel a main deployment that is still waiting.
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

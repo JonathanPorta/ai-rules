@@ -97,7 +97,9 @@ class MissingRuntime(Base):
             found = shutil.which(tool)
             if found:
                 os.symlink(found, str(bin_dir / tool))
-        done = self.sh(E.ROOT / "install.sh", "generate", env={"PATH": str(bin_dir)})
+        # An interpreter override from the caller's environment would defeat
+        # the point of this test, so it is cleared along with PATH.
+        done = self.sh(E.ROOT / "install.sh", "generate", env={"PATH": str(bin_dir), "AI_RULES_PYTHON": ""})
         self.assertEqual(done.returncode, 3)
         self.assertIn("Python 3.9 or newer is required", done.stderr)
 

@@ -8,7 +8,7 @@ Load only these files, in this order:
 
 {{loaded_files}}
 
-Load no other rule, role or skill unless a platform limit requires it. They ask for files and steps that this route prohibits.
+Load no other rule, role or skill unless a platform limit requires it. They ask for files and steps that this route prohibits. The one exception is credential work: the section below sends you to a single section of Rule 07, and only for that work.
 
 ## Credential work
 
