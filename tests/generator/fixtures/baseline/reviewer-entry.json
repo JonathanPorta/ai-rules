@@ -1,0 +1,57 @@
+{
+  "choose_your_route": {
+    "normalized_text": "**Secret setup is human-run.** For credential work only, before planning, delegating or verifying, follow [Rule 07](rules/07-command-surface.md#secret-management). Use approved tooling only. Never improvise provisioning or ask for values. Only an explicit, scoped request can delegate rotation or revocation. - **Reviewing a pull request (not authoring one):** do not load the full rule set. Read [agents/reviewer.md](agents/reviewer.md) and follow its review-only entry route; it names the few rules a review needs and the trigger for each one that is loaded on demand. Skip the rest of this file, except the `Optional Rules` lists when the profile asks whether a rule is enabled. - **Authoring** (planning, PRDs, tasks, implementation, validation): continue below and read all required rules. These rules govern how AI agents approach feature development in this project. They are **mandatory** — not suggestions. Read and internalize ALL rules before beginning any feature work.",
+    "sha256": "b3bb4ff02550b1e39b34c4f6224c3b6192aabde47b63228584febb8a497c59d1"
+  },
+  "reviewer_entry_loads": [
+    "This profile: the independent-review role, and the requirement that acceptance findings cite the governing requirement (Step 1).",
+    "[Git and Publication Boundaries](../rules/09-git-and-publication-boundaries.md): publication and merge authority, and the no-LLM-attribution check. A reviewer does not push, merge, release, or submit reviews without direct authorization under that rule.",
+    "[Branch, PR, and Commit Conventions](../rules/10-branch-pr-commit-conventions.md), only when listed under `Optional Rules -> Enabled` in `AGENTS.md`: check branch names, PR title, and commit prefixes against it."
+  ],
+  "reviewer_inline_essentials": [
+    "*Canonical checks (rule 07):* before running anything, inspect the repo's canonical command surface (`Makefile` targets, else the documented task runner or scripts, and what CI runs) and use it for test, lint, build, and check. Full Makefile-authoring detail is in [rules/07-command-surface.md](../rules/07-command-surface.md); read it only if the change adds or edits the command surface.",
+    "*Evidence standard (rules 04/05):* valid evidence is observable: a test command passing, CLI output, file state, type/lint/build exit codes, a query result. Reading the code and deciding it looks right, \"it compiles\", or \"no console errors\" is not validation. Do not rely on the implementer's self-reported results. Rerun safe checks independently. For [secret management](../rules/07-command-surface.md#secret-management) use fixtures and redacted evidence. Never repeat live provisioning, rotation or revocation to verify a change."
+  ],
+  "reviewer_on_demand_triggers": [
+    {
+      "rule": "00 Project Planning",
+      "trigger": "The change under review is a multi-feature project plan",
+      "where": "[rules/00](../rules/00-project-planning.md)"
+    },
+    {
+      "rule": "02 PRD",
+      "trigger": "The PR adds or changes a PRD or its acceptance criteria",
+      "where": "[rules/02](../rules/02-prd.md); the `prd-authoring` skill wraps it where skills are installed, but it is an authoring workflow, so use it only as a pointer to the rule when reviewing"
+    },
+    {
+      "rule": "03 Task Generation",
+      "trigger": "The PR adds or changes a task list generated from a PRD",
+      "where": "[rules/03](../rules/03-task-generation.md)"
+    },
+    {
+      "rule": "30-38 Design",
+      "trigger": "The work under review includes user-facing UX, UI, flows, IA, screen specs, design systems, or design critique",
+      "where": "`AGENTS.md` Domain Rule Sets, then [rules/design/](../rules/design/)"
+    },
+    {
+      "rule": "06 Session State",
+      "trigger": "You are yourself writing or resuming a session-state file",
+      "where": "[rules/06](../rules/06-session-state.md)"
+    },
+    {
+      "rule": "12 Human-Copyable Outputs",
+      "trigger": "Rule 12 is listed under `Optional Rules -> Enabled` in `AGENTS.md` and you are yourself producing paste-ready prose for the human",
+      "where": "[rules/12](../rules/12-human-copyable-outputs.md)"
+    },
+    {
+      "rule": "13 Phase-Gate Audits",
+      "trigger": "You are yourself verifying a task, feature or phase exit",
+      "where": "[rules/13](../rules/13-phase-gate-audits.md)"
+    },
+    {
+      "rule": "01 Workflow Overview, 05 Task Execution, 08 TDD",
+      "trigger": "You need the workflow definition, the full execution rules, or (if enabled) red-then-green evidence",
+      "where": "[rules/01](../rules/01-workflow-overview.md), [rules/05](../rules/05-task-execution.md), [rules/08](../rules/08-tdd-enforcement.md)"
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "core_principles": [
+    "Understand before you propose.",
+    "Define acceptance before coding.",
+    "Validation before implementation.",
+    "Observable proof over self-assessment.",
+    "Verify independently.",
+    "Fail loudly.",
+    "Scope is sacred.",
+    "Plan scales to scope.",
+    "Preserve what you learn.",
+    "Design the state machine, not just the hero screen."
+  ],
+  "domain_rule_sets": [
+    {
+      "path": "rules/design/30-design-principles.md",
+      "summary": "What makes a product feel coherent, trustworthy, and polished",
+      "title": "Design Principles"
+    },
+    {
+      "path": "rules/design/31-ux-brief-and-intent.md",
+      "summary": "Define the user, job, emotional goal, and success criteria",
+      "title": "UX Brief and Intent"
+    },
+    {
+      "path": "rules/design/32-information-architecture.md",
+      "summary": "Organize navigation and content so it stays legible under growth",
+      "title": "Information Architecture"
+    },
+    {
+      "path": "rules/design/33-user-journeys-and-state-inventory.md",
+      "summary": "Enumerate flows and states before polishing screens",
+      "title": "User Journeys and State Inventory"
+    },
+    {
+      "path": "rules/design/34-trust-feedback-and-confirmation.md",
+      "summary": "Make system status visible and risky actions proportionate",
+      "title": "Trust, Feedback, and Confirmation"
+    },
+    {
+      "path": "rules/design/35-visual-system-and-hierarchy.md",
+      "summary": "Create emphasis, rhythm, and visual coherence",
+      "title": "Visual System and Hierarchy"
+    },
+    {
+      "path": "rules/design/36-screen-review-and-critique.md",
+      "summary": "Evaluate screens with concrete review questions",
+      "title": "Screen Review and Critique"
+    },
+    {
+      "path": "rules/design/37-accessibility-and-legibility.md",
+      "summary": "Ensure the interface is usable, readable, and robust",
+      "title": "Accessibility and Legibility"
+    },
+    {
+      "path": "rules/design/38-design-memory-and-consistency.md",
+      "summary": "Preserve recurring patterns and decisions over time",
+      "title": "Design Memory and Consistency"
+    }
+  ],
+  "headings": [
+    {
+      "level": 1,
+      "text": "AI Development Rules"
+    },
+    {
+      "level": 2,
+      "text": "Choose Your Route"
+    },
+    {
+      "level": 2,
+      "text": "Required Rules"
+    },
+    {
+      "level": 2,
+      "text": "Domain Rule Sets"
+    },
+    {
+      "level": 2,
+      "text": "Optional Rules"
+    },
+    {
+      "level": 2,
+      "text": "Core Principles"
+    }
+  ],
+  "optional_available": [
+    {
+      "path": "rules/08-tdd-enforcement.md",
+      "summary": "Red-then-green evidence requirement",
+      "title": "TDD Enforcement"
+    },
+    {
+      "path": "rules/11-styleguide-overlays.md",
+      "summary": "Optional private writing-style inputs loaded from `.ai-local/`",
+      "title": "Styleguide Overlays"
+    }
+  ],
+  "optional_enabled": [
+    {
+      "path": "rules/10-branch-pr-commit-conventions.md",
+      "summary": "`{initials}/{type}/slug` branches, `type: Title Cased` PR titles, squash-merge default",
+      "title": "Branch, PR, and Commit Conventions"
+    },
+    {
+      "path": "rules/12-human-copyable-outputs.md",
+      "summary": "Write paste-ready prose to `/tmp/ai-*` files with a clipboard command for the human",
+      "title": "Human-Copyable Outputs"
+    }
+  ],
+  "required_rules": [
+    {
+      "path": "rules/00-project-planning.md",
+      "summary": "Phased planning for multi-feature projects",
+      "title": "Project Planning"
+    },
+    {
+      "path": "rules/01-workflow-overview.md",
+      "summary": "The end-to-end process",
+      "title": "Workflow Overview"
+    },
+    {
+      "path": "rules/02-prd.md",
+      "summary": "How to produce a Product Requirements Document",
+      "title": "PRD Generation"
+    },
+    {
+      "path": "rules/03-task-generation.md",
+      "summary": "How to decompose a PRD into tasks",
+      "title": "Task Generation"
+    },
+    {
+      "path": "rules/04-validation-first.md",
+      "summary": "Writing validation before code",
+      "title": "Validation-First Development"
+    },
+    {
+      "path": "rules/05-task-execution.md",
+      "summary": "How to implement and verify tasks",
+      "title": "Task Execution"
+    },
+    {
+      "path": "rules/06-session-state.md",
+      "summary": "Persisting context across sessions",
+      "title": "Session State"
+    },
+    {
+      "path": "rules/07-command-surface.md",
+      "summary": "Use Makefile as the canonical command surface",
+      "title": "Command Surface"
+    },
+    {
+      "path": "rules/09-git-and-publication-boundaries.md",
+      "summary": "Remote mutation is local-only by default and allowed within explicit human authorization",
+      "title": "Git and Publication Boundaries"
+    },
+    {
+      "path": "rules/13-phase-gate-audits.md",
+      "summary": "Verify at task completion, feature completion and genuine phase exits; recheck only evidence that became unreliable",
+      "title": "Phase-Gate Audits"
+    }
+  ],
+  "sha256": "6daa59f5d989f967d31ae5f3b196fe3ffe0bd190d7752eec6f67f8aeeba140a1"
+}

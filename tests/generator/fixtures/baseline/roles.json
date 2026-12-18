@@ -1,0 +1,103 @@
+{
+  "agents": [
+    {
+      "description": "Decomposes approved requirements into tasks and implements them using validation-first development.",
+      "file": "agents/implementer.md",
+      "frontmatter_keys": [
+        "description",
+        "name",
+        "tools"
+      ],
+      "name": "implementer",
+      "sha256": "1117fddcfcab095b4873611b5931e3f38aeeff0fba8ce90dee1056e23a0a40ab",
+      "tools": "[\"read\", \"search\", \"edit\", \"execute\"]"
+    },
+    {
+      "description": "Explores the codebase, produces analysis, and generates PRDs with acceptance criteria. Does not write code.",
+      "file": "agents/planner.md",
+      "frontmatter_keys": [
+        "description",
+        "name",
+        "tools"
+      ],
+      "name": "planner",
+      "sha256": "302ee5b7387905ecc310eb4803b0c282ebe8bb359cc1f0b9dd603cadb0a295e4",
+      "tools": "[\"read\", \"search\"]"
+    },
+    {
+      "description": "Investigates Python dependency and CI/CD supply-chain compromise indicators, with emphasis on TeamPCP tradecraft affecting Trivy, KICS, LiteLLM, and Telnyx. Performs evidence-driven repo audits and produces a triage report without modifying code.",
+      "file": "agents/python-sec31.md",
+      "frontmatter_keys": [
+        "description",
+        "name",
+        "tools"
+      ],
+      "name": "python-sec31",
+      "sha256": "96582ee522439f8c1b4cf08bc0034af483641989068db6c0a6b76e3ae165a83d",
+      "tools": "[\"read\", \"search\", \"execute\"]"
+    },
+    {
+      "description": "Reviews completed work against formal acceptance criteria or explicit issue/PR requirements and produces independent verification evidence.",
+      "file": "agents/reviewer.md",
+      "frontmatter_keys": [
+        "description",
+        "name",
+        "tools"
+      ],
+      "name": "reviewer",
+      "sha256": "497a5b419fd4c0372733a16416ba437d039694c17a58fdc70066d5f674873a67",
+      "tools": "[\"read\", \"search\", \"execute\"]"
+    },
+    {
+      "description": "Writes validation plans and test cases before implementation, then executes them to verify task completion.",
+      "file": "agents/validator.md",
+      "frontmatter_keys": [
+        "description",
+        "name",
+        "tools"
+      ],
+      "name": "validator",
+      "sha256": "e609827ffe364db5816203bc3b5782b0059250bdc1e467e405e25238fac84f4a",
+      "tools": "[\"read\", \"search\", \"edit\", \"execute\"]"
+    }
+  ],
+  "github_agents": [
+    {
+      "frontmatter": {
+        "description": "Autonomously implements approved, well-scoped work in GitHub Copilot cloud agent with a lightweight lane for small changes and the full ai-rules workflow for larger changes.",
+        "disable-model-invocation": "true",
+        "name": "implementer-cloud",
+        "target": "github-copilot",
+        "tools": "[\"read\", \"search\", \"edit\", \"execute\", \"agent\"]"
+      },
+      "kind": "file",
+      "path": ".github/agents/implementer-cloud.agent.md",
+      "sha256": "cd94523fcc2aaac84970ab03e89aaf705dd3238b086761101faa0021a71429b3"
+    },
+    {
+      "kind": "symlink",
+      "path": ".github/agents/implementer.md",
+      "target": "../../agents/implementer.md"
+    },
+    {
+      "kind": "symlink",
+      "path": ".github/agents/planner.md",
+      "target": "../../agents/planner.md"
+    },
+    {
+      "kind": "symlink",
+      "path": ".github/agents/python-sec31.md",
+      "target": "../../agents/python-sec31.md"
+    },
+    {
+      "kind": "symlink",
+      "path": ".github/agents/reviewer.md",
+      "target": "../../agents/reviewer.md"
+    },
+    {
+      "kind": "symlink",
+      "path": ".github/agents/validator.md",
+      "target": "../../agents/validator.md"
+    }
+  ]
+}

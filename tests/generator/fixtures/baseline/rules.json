@@ -1,0 +1,450 @@
+{
+  "agents_md_entries": {
+    "domain": [
+      {
+        "path": "rules/design/30-design-principles.md",
+        "summary": "What makes a product feel coherent, trustworthy, and polished",
+        "title": "Design Principles"
+      },
+      {
+        "path": "rules/design/31-ux-brief-and-intent.md",
+        "summary": "Define the user, job, emotional goal, and success criteria",
+        "title": "UX Brief and Intent"
+      },
+      {
+        "path": "rules/design/32-information-architecture.md",
+        "summary": "Organize navigation and content so it stays legible under growth",
+        "title": "Information Architecture"
+      },
+      {
+        "path": "rules/design/33-user-journeys-and-state-inventory.md",
+        "summary": "Enumerate flows and states before polishing screens",
+        "title": "User Journeys and State Inventory"
+      },
+      {
+        "path": "rules/design/34-trust-feedback-and-confirmation.md",
+        "summary": "Make system status visible and risky actions proportionate",
+        "title": "Trust, Feedback, and Confirmation"
+      },
+      {
+        "path": "rules/design/35-visual-system-and-hierarchy.md",
+        "summary": "Create emphasis, rhythm, and visual coherence",
+        "title": "Visual System and Hierarchy"
+      },
+      {
+        "path": "rules/design/36-screen-review-and-critique.md",
+        "summary": "Evaluate screens with concrete review questions",
+        "title": "Screen Review and Critique"
+      },
+      {
+        "path": "rules/design/37-accessibility-and-legibility.md",
+        "summary": "Ensure the interface is usable, readable, and robust",
+        "title": "Accessibility and Legibility"
+      },
+      {
+        "path": "rules/design/38-design-memory-and-consistency.md",
+        "summary": "Preserve recurring patterns and decisions over time",
+        "title": "Design Memory and Consistency"
+      }
+    ],
+    "optional-available": [
+      {
+        "path": "rules/08-tdd-enforcement.md",
+        "summary": "Red-then-green evidence requirement",
+        "title": "TDD Enforcement"
+      },
+      {
+        "path": "rules/11-styleguide-overlays.md",
+        "summary": "Optional private writing-style inputs loaded from `.ai-local/`",
+        "title": "Styleguide Overlays"
+      }
+    ],
+    "optional-enabled": [
+      {
+        "path": "rules/10-branch-pr-commit-conventions.md",
+        "summary": "`{initials}/{type}/slug` branches, `type: Title Cased` PR titles, squash-merge default",
+        "title": "Branch, PR, and Commit Conventions"
+      },
+      {
+        "path": "rules/12-human-copyable-outputs.md",
+        "summary": "Write paste-ready prose to `/tmp/ai-*` files with a clipboard command for the human",
+        "title": "Human-Copyable Outputs"
+      }
+    ],
+    "required": [
+      {
+        "path": "rules/00-project-planning.md",
+        "summary": "Phased planning for multi-feature projects",
+        "title": "Project Planning"
+      },
+      {
+        "path": "rules/01-workflow-overview.md",
+        "summary": "The end-to-end process",
+        "title": "Workflow Overview"
+      },
+      {
+        "path": "rules/02-prd.md",
+        "summary": "How to produce a Product Requirements Document",
+        "title": "PRD Generation"
+      },
+      {
+        "path": "rules/03-task-generation.md",
+        "summary": "How to decompose a PRD into tasks",
+        "title": "Task Generation"
+      },
+      {
+        "path": "rules/04-validation-first.md",
+        "summary": "Writing validation before code",
+        "title": "Validation-First Development"
+      },
+      {
+        "path": "rules/05-task-execution.md",
+        "summary": "How to implement and verify tasks",
+        "title": "Task Execution"
+      },
+      {
+        "path": "rules/06-session-state.md",
+        "summary": "Persisting context across sessions",
+        "title": "Session State"
+      },
+      {
+        "path": "rules/07-command-surface.md",
+        "summary": "Use Makefile as the canonical command surface",
+        "title": "Command Surface"
+      },
+      {
+        "path": "rules/09-git-and-publication-boundaries.md",
+        "summary": "Remote mutation is local-only by default and allowed within explicit human authorization",
+        "title": "Git and Publication Boundaries"
+      },
+      {
+        "path": "rules/13-phase-gate-audits.md",
+        "summary": "Verify at task completion, feature completion and genuine phase exits; recheck only evidence that became unreliable",
+        "title": "Phase-Gate Audits"
+      }
+    ]
+  },
+  "agents_md_lists": {
+    "domain": [
+      "rules/design/30-design-principles.md",
+      "rules/design/31-ux-brief-and-intent.md",
+      "rules/design/32-information-architecture.md",
+      "rules/design/33-user-journeys-and-state-inventory.md",
+      "rules/design/34-trust-feedback-and-confirmation.md",
+      "rules/design/35-visual-system-and-hierarchy.md",
+      "rules/design/36-screen-review-and-critique.md",
+      "rules/design/37-accessibility-and-legibility.md",
+      "rules/design/38-design-memory-and-consistency.md"
+    ],
+    "optional-available": [
+      "rules/08-tdd-enforcement.md",
+      "rules/11-styleguide-overlays.md"
+    ],
+    "optional-enabled": [
+      "rules/10-branch-pr-commit-conventions.md",
+      "rules/12-human-copyable-outputs.md"
+    ],
+    "required": [
+      "rules/00-project-planning.md",
+      "rules/01-workflow-overview.md",
+      "rules/02-prd.md",
+      "rules/03-task-generation.md",
+      "rules/04-validation-first.md",
+      "rules/05-task-execution.md",
+      "rules/06-session-state.md",
+      "rules/07-command-surface.md",
+      "rules/09-git-and-publication-boundaries.md",
+      "rules/13-phase-gate-audits.md"
+    ]
+  },
+  "loading_order": [
+    {
+      "heading": "1. Root contract",
+      "rule_paths": []
+    },
+    {
+      "heading": "1a. Review route (reviewing a pull request, not authoring one)",
+      "rule_paths": [
+        "rules/09-git-and-publication-boundaries.md",
+        "rules/10-branch-pr-commit-conventions.md",
+        "rules/00-project-planning.md",
+        "rules/02-prd.md",
+        "rules/03-task-generation.md"
+      ]
+    },
+    {
+      "heading": "2. Core workflow rules",
+      "rule_paths": [
+        "rules/00-project-planning.md",
+        "rules/01-workflow-overview.md",
+        "rules/02-prd.md",
+        "rules/03-task-generation.md",
+        "rules/04-validation-first.md",
+        "rules/05-task-execution.md",
+        "rules/06-session-state.md",
+        "rules/07-command-surface.md",
+        "rules/09-git-and-publication-boundaries.md",
+        "rules/13-phase-gate-audits.md",
+        "rules/08-tdd-enforcement.md",
+        "rules/10-branch-pr-commit-conventions.md",
+        "rules/11-styleguide-overlays.md",
+        "rules/12-human-copyable-outputs.md"
+      ]
+    },
+    {
+      "heading": "3. Domain rules when relevant",
+      "rule_paths": [
+        "rules/design/30-design-principles.md",
+        "rules/design/31-ux-brief-and-intent.md",
+        "rules/design/32-information-architecture.md",
+        "rules/design/33-user-journeys-and-state-inventory.md",
+        "rules/design/34-trust-feedback-and-confirmation.md",
+        "rules/design/35-visual-system-and-hierarchy.md",
+        "rules/design/36-screen-review-and-critique.md",
+        "rules/design/37-accessibility-and-legibility.md",
+        "rules/design/38-design-memory-and-consistency.md"
+      ]
+    },
+    {
+      "heading": "4. Templates last",
+      "rule_paths": []
+    },
+    {
+      "heading": "5. Preserve continuity",
+      "rule_paths": []
+    }
+  ],
+  "rule_count": 23,
+  "rules": [
+    {
+      "agents_md_list": "required",
+      "agents_md_position": 0,
+      "filename": "00-project-planning.md",
+      "id": "project-planning",
+      "number": 0,
+      "path": "rules/00-project-planning.md",
+      "sha256": "27accde6c2018536e92a726c8367eb134c2c817d78fe0586f44da311be5b4a9d",
+      "title": "Project Planning Rules"
+    },
+    {
+      "agents_md_list": "required",
+      "agents_md_position": 1,
+      "filename": "01-workflow-overview.md",
+      "id": "workflow-overview",
+      "number": 1,
+      "path": "rules/01-workflow-overview.md",
+      "sha256": "bed50c6eaf433b7dbe06424a63100143caa622aa3a7a681cddffe5e29bc24523",
+      "title": "Workflow Overview"
+    },
+    {
+      "agents_md_list": "required",
+      "agents_md_position": 2,
+      "filename": "02-prd.md",
+      "id": "prd",
+      "number": 2,
+      "path": "rules/02-prd.md",
+      "sha256": "4c36539da2cdceae72a0a7e114d952a36d73424d82ea990dcb80c57466cc0412",
+      "title": "PRD Generation Rules"
+    },
+    {
+      "agents_md_list": "required",
+      "agents_md_position": 3,
+      "filename": "03-task-generation.md",
+      "id": "task-generation",
+      "number": 3,
+      "path": "rules/03-task-generation.md",
+      "sha256": "38014c5657413c81f09b2fdc1f7894a3fc64de04298509b798e41bf76d571be5",
+      "title": "Task Generation Rules"
+    },
+    {
+      "agents_md_list": "required",
+      "agents_md_position": 4,
+      "filename": "04-validation-first.md",
+      "id": "validation-first",
+      "number": 4,
+      "path": "rules/04-validation-first.md",
+      "sha256": "dd44397698d9f6a3d639989b718e21b0447bef2481645468d0202b66b9801c53",
+      "title": "Validation-First Development"
+    },
+    {
+      "agents_md_list": "required",
+      "agents_md_position": 5,
+      "filename": "05-task-execution.md",
+      "id": "task-execution",
+      "number": 5,
+      "path": "rules/05-task-execution.md",
+      "sha256": "8be3888b792753330a18669a1c1af4508c4c6e6673b3b13660da634e5febaf8f",
+      "title": "Task Execution Rules"
+    },
+    {
+      "agents_md_list": "required",
+      "agents_md_position": 6,
+      "filename": "06-session-state.md",
+      "id": "session-state",
+      "number": 6,
+      "path": "rules/06-session-state.md",
+      "sha256": "8c274f62b116fa6a6c27a5db0fb2567f6493c6694af9e7ab32e5ac7b2b2d4ab3",
+      "title": "Session State Persistence"
+    },
+    {
+      "agents_md_list": "required",
+      "agents_md_position": 7,
+      "filename": "07-command-surface.md",
+      "id": "command-surface",
+      "number": 7,
+      "path": "rules/07-command-surface.md",
+      "sha256": "f3b85b88efb7c0cb0e2a2e39926883c4d0b9f26b2ecea6d032eaf9792129738b",
+      "title": "Command Surface and Makefile Standards"
+    },
+    {
+      "agents_md_list": "optional-available",
+      "agents_md_position": 19,
+      "filename": "08-tdd-enforcement.md",
+      "id": "tdd-enforcement",
+      "number": 8,
+      "path": "rules/08-tdd-enforcement.md",
+      "sha256": "90de53f12940b89472cafac457078236a42397e71f699e5de5814cee9552dd3c",
+      "title": "TDD Enforcement (Optional)"
+    },
+    {
+      "agents_md_list": "required",
+      "agents_md_position": 8,
+      "filename": "09-git-and-publication-boundaries.md",
+      "id": "git-and-publication-boundaries",
+      "number": 9,
+      "path": "rules/09-git-and-publication-boundaries.md",
+      "sha256": "4b438ce9bd7a5f4166168278425247fd9b9424a0cb970a1310399f1c26c34fb1",
+      "title": "Git and Publication Boundaries"
+    },
+    {
+      "agents_md_list": "optional-enabled",
+      "agents_md_position": 21,
+      "filename": "10-branch-pr-commit-conventions.md",
+      "id": "branch-pr-commit-conventions",
+      "number": 10,
+      "path": "rules/10-branch-pr-commit-conventions.md",
+      "sha256": "df52385cc2c772acd3585cbb62888c09df01120b77c9d90a94d1ac811e53ea98",
+      "title": "Branch, PR, and Commit Conventions"
+    },
+    {
+      "agents_md_list": "optional-available",
+      "agents_md_position": 20,
+      "filename": "11-styleguide-overlays.md",
+      "id": "styleguide-overlays",
+      "number": 11,
+      "path": "rules/11-styleguide-overlays.md",
+      "sha256": "929366395c70f22c1691f8869ea80b135488b8229fa6f1de56215b887e9d71d2",
+      "title": "Styleguide Overlays"
+    },
+    {
+      "agents_md_list": "optional-enabled",
+      "agents_md_position": 22,
+      "filename": "12-human-copyable-outputs.md",
+      "id": "human-copyable-outputs",
+      "number": 12,
+      "path": "rules/12-human-copyable-outputs.md",
+      "sha256": "b4c781f17f9172d452de10c44ea09796657be7f3b3c24cd966a0178512dc0cfc",
+      "title": "Human-Copyable Outputs"
+    },
+    {
+      "agents_md_list": "required",
+      "agents_md_position": 9,
+      "filename": "13-phase-gate-audits.md",
+      "id": "phase-gate-audits",
+      "number": 13,
+      "path": "rules/13-phase-gate-audits.md",
+      "sha256": "53e0efae108a72b8c5f8aa00ea6c7555904588382ab45e5fa27dc46a3e9e67d5",
+      "title": "Phase-Gate Audits"
+    },
+    {
+      "agents_md_list": "domain",
+      "agents_md_position": 10,
+      "filename": "30-design-principles.md",
+      "id": "design-principles",
+      "number": 30,
+      "path": "rules/design/30-design-principles.md",
+      "sha256": "1bceeb9756836f0376325bf9dec23bf5042440e27ffec7ff713c588bf7123408",
+      "title": "Design Principles"
+    },
+    {
+      "agents_md_list": "domain",
+      "agents_md_position": 11,
+      "filename": "31-ux-brief-and-intent.md",
+      "id": "ux-brief-and-intent",
+      "number": 31,
+      "path": "rules/design/31-ux-brief-and-intent.md",
+      "sha256": "412a114fefd6f088d737c6b23cd4f7ac6b025396dad45f5604b447e8628a4245",
+      "title": "UX Brief and Intent"
+    },
+    {
+      "agents_md_list": "domain",
+      "agents_md_position": 12,
+      "filename": "32-information-architecture.md",
+      "id": "information-architecture",
+      "number": 32,
+      "path": "rules/design/32-information-architecture.md",
+      "sha256": "fe109db23f02b41eb048ad0a52349fd5cf8d78c7cb6cdf61bd7935913c0769c2",
+      "title": "Information Architecture"
+    },
+    {
+      "agents_md_list": "domain",
+      "agents_md_position": 13,
+      "filename": "33-user-journeys-and-state-inventory.md",
+      "id": "user-journeys-and-state-inventory",
+      "number": 33,
+      "path": "rules/design/33-user-journeys-and-state-inventory.md",
+      "sha256": "260da675f50de93156d31dabe60c4867d6d9b455fcb39b211cde0dc9edb6bad1",
+      "title": "User Journeys and State Inventory"
+    },
+    {
+      "agents_md_list": "domain",
+      "agents_md_position": 14,
+      "filename": "34-trust-feedback-and-confirmation.md",
+      "id": "trust-feedback-and-confirmation",
+      "number": 34,
+      "path": "rules/design/34-trust-feedback-and-confirmation.md",
+      "sha256": "4b5e0b8ac73604c7a19f24a830f93872a3a60b19d2b44d3962449e16cdf8e21f",
+      "title": "Trust, Feedback, and Confirmation"
+    },
+    {
+      "agents_md_list": "domain",
+      "agents_md_position": 15,
+      "filename": "35-visual-system-and-hierarchy.md",
+      "id": "visual-system-and-hierarchy",
+      "number": 35,
+      "path": "rules/design/35-visual-system-and-hierarchy.md",
+      "sha256": "82443f2f3b06317f86b9dd4e0b6e3950edab917e8404cc08bb4382ce6ce46346",
+      "title": "Visual System and Hierarchy"
+    },
+    {
+      "agents_md_list": "domain",
+      "agents_md_position": 16,
+      "filename": "36-screen-review-and-critique.md",
+      "id": "screen-review-and-critique",
+      "number": 36,
+      "path": "rules/design/36-screen-review-and-critique.md",
+      "sha256": "5c7dd01ccb909fd86c053d0c23a378d39fb466b0432d262d8d97ed593acc3b3a",
+      "title": "Screen Review and Critique"
+    },
+    {
+      "agents_md_list": "domain",
+      "agents_md_position": 17,
+      "filename": "37-accessibility-and-legibility.md",
+      "id": "accessibility-and-legibility",
+      "number": 37,
+      "path": "rules/design/37-accessibility-and-legibility.md",
+      "sha256": "3db2465ee7b3464638843a60c683545a46875ce291e8a9cf0582b74aba03f793",
+      "title": "Accessibility and Legibility"
+    },
+    {
+      "agents_md_list": "domain",
+      "agents_md_position": 18,
+      "filename": "38-design-memory-and-consistency.md",
+      "id": "design-memory-and-consistency",
+      "number": 38,
+      "path": "rules/design/38-design-memory-and-consistency.md",
+      "sha256": "910a97b1934ef4bc93f2c6e7281d3c2d78a1b63c893753dba36ab994f770d3b0",
+      "title": "Design Memory and Consistency"
+    }
+  ]
+}
