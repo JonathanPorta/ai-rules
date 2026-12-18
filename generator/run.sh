@@ -33,7 +33,7 @@ find_python() {
   for candidate in "${AI_RULES_PYTHON:-}" python3 python; do
     [[ -n "$candidate" ]] || continue
     if command -v "$candidate" >/dev/null 2>&1 \
-       && "$candidate" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, $MIN_MINOR) else 1)" 2>/dev/null; then
+       && "$candidate" -I -c "import sys; raise SystemExit(0 if sys.version_info >= (3, $MIN_MINOR) else 1)" 2>/dev/null; then
       command -v "$candidate"
       return 0
     fi
@@ -57,7 +57,7 @@ if [[ -z "$PYTHON_BIN" ]]; then
   exit 3
 fi
 
-PY_VERSION="$("$PYTHON_BIN" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+PY_VERSION="$("$PYTHON_BIN" -I -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
 REQ_DIGEST="$(sha256_of "$REQUIREMENTS")"
 ENV_HOME="${AI_RULES_GENERATOR_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/ai-rules-generator}"
 VENV="$ENV_HOME/venv-py${PY_VERSION}-${REQ_DIGEST:0:16}"
@@ -71,8 +71,8 @@ setup_env() {
   mkdir -p "$ENV_HOME"
   local staging="$VENV.tmp.$$"
   rm -rf "$staging"
-  "$PYTHON_BIN" -m venv "$staging"
-  "$staging/bin/python" -m pip install --quiet --disable-pip-version-check \
+  "$PYTHON_BIN" -I -m venv "$staging"
+  "$staging/bin/python" -I -m pip install --quiet --disable-pip-version-check \
     --no-input --require-hashes --only-binary=:all: -r "$REQUIREMENTS"
   : > "$staging/.ai-rules-ready"
   rm -rf "$VENV"
@@ -96,12 +96,17 @@ fi
 
 # Keep interpreter caches out of the (possibly read-only) package tree.
 export PYTHONDONTWRITEBYTECODE=1
-export PYTHONPATH="$GEN_DIR"
 export AI_RULES_PACKAGE_ROOT="$PACKAGE_ROOT"
 
+# Tests and tooling: the package comes from PYTHONPATH, as the caller expects.
 if [[ "${1:-}" == "--python" ]]; then
   shift
+  export PYTHONPATH="$GEN_DIR"
   exec "$VENV_PY" "$@"
 fi
 
-exec "$VENV_PY" -m ai_rules_generator "$@"
+# Production: the consumer repository is the working directory, so run in
+# isolated mode (-I: no current directory or script directory on sys.path, and
+# PYTHON* variables ignored). launch.py adds the package directory itself.
+unset PYTHONPATH PYTHONSTARTUP PYTHONHOME
+exec "$VENV_PY" -I "$GEN_DIR/launch.py" "$@"

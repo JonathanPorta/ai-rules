@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional
 from . import GENERATED_DIR, MANIFEST_NAME
 from .errors import BlockedError
 from .filemap import FileMap, render_block_text
+from .safefile import require_regular
 
 MANIFEST_FORMAT = 1
 MANIFEST_REL = GENERATED_DIR + "/" + MANIFEST_NAME
@@ -143,6 +144,7 @@ def load_manifest(consumer_root: Path) -> Optional[Manifest]:
     """The recorded manifest, ``None`` when absent. Strict: anything odd is ``BlockedError``."""
     path = Path(consumer_root) / MANIFEST_REL
     try:
+        require_regular(str(path), MANIFEST_REL)  # before it is opened: a FIFO would block forever
         raw = path.read_bytes()
     except FileNotFoundError:
         return None

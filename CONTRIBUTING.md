@@ -38,6 +38,11 @@ followed by the path. If the environment is missing, `generator/run.sh` exits
 `generator/run.sh --python ARGS...` runs that environment's interpreter, and
 `generator/run.sh ARGS...` runs the generator (`init`, `generate`). Both run
 the code from the checkout that contains the script, never from the network.
+`generator/run.sh ARGS...` starts Python in isolated mode through
+`generator/launch.py`, so a file in the consumer repository (the working
+directory), `PYTHONPATH` or `PYTHONSTARTUP` can never shadow the standard
+library or the generator package; `--python` keeps the plain interpreter for
+tests and tooling.
 The legacy `install.sh` and `setup.sh` commands do not need the environment.
 
 ## The Daily Loop
@@ -123,7 +128,7 @@ outside the repository. `$SANDBOX/package` is the copy and
 `$SANDBOX/consumer` is a throwaway repository that receives generated files.
 
 `generator/run.sh` points the tools at its own checkout: it exports
-`PYTHONPATH` and `AI_RULES_PACKAGE_ROOT` from the location of the script. Run
+`PYTHONPATH` (for `--python`) and `AI_RULES_PACKAGE_ROOT` from the location of the script. Run
 `$SANDBOX/package/generator/run.sh` and every command uses the copy's catalog,
 rules and code. You do not set anything else. The script overwrites
 `AI_RULES_PACKAGE_ROOT` when it runs, so setting that variable yourself only
@@ -702,7 +707,10 @@ notice: an interrupted generate was found; every path is in its before or after 
 
 If a path is in neither state, `generate` exits 3 and lists it. Inspect each
 path with `git diff`, keep or discard the change by hand, delete the journal,
-and rerun `generate`. To reproduce this in the rehearsal copy, run `generate`
+and rerun `generate`. A valid leftover journal is drift to `generate --check`
+(exit 1) and is completed by `generate`; a journal that cannot be read or fails
+validation makes `generate`, `generate --check` and `generate --dry-run` all exit
+3 with instructions. To reproduce this in the rehearsal copy, run `generate`
 against a throwaway consumer with the test hooks
 `AI_RULES_FAIL_AFTER=3 AI_RULES_SKIP_ROLLBACK=1`, which are documented in
 `generator/ai_rules_generator/apply.py`.

@@ -19,7 +19,7 @@ from tests.generator import inputs_support as S
 from tests.generator.inputs_support import ROOT, make_consumer, snapshot  # noqa: F401
 from tests.generator.render_support import PACKAGE_PIECES
 
-EXTRA_PIECES = ["install.sh", "setup.sh", ".version", "generator/run.sh", "generator/requirements.txt",
+EXTRA_PIECES = ["install.sh", "setup.sh", ".version", "generator/run.sh", "generator/launch.py", "generator/requirements.txt",
                 "generator/ai_rules_generator", "schemas", "examples"]
 _PACKAGE: Optional[Path] = None
 

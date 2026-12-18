@@ -23,7 +23,7 @@ import os
 import re
 import shlex
 from pathlib import Path
-from typing import Any, Optional, TextIO
+from typing import Any, Optional, Sequence, TextIO
 
 from .apply import execute, load_journal, recover
 from .errors import EXIT_BLOCKED, EXIT_DRIFT, EXIT_OK, BlockedError
@@ -52,11 +52,15 @@ class ConfigInput:
     content: Optional[bytes]
 
 
-def repair_command(consumer_root: Path, package_root: Path) -> str:
+def repair_command(consumer_root: Path, package_root: Path, options: Sequence[str] = ()) -> str:
+    """The command that repairs drift. ``options`` are the input and root options the check ran with, repeated
+    (shell-quoted, in the order given) so the repair applies the configuration that was checked. Without
+    ``--project-root`` and without options the line is exactly ``<install.sh> generate``."""
     installed = (Path(consumer_root) / ".ai-rules").resolve()
-    if Path(package_root).resolve() == installed:
-        return ".ai-rules/install.sh generate"
-    return "%s generate" % shlex.quote(str(Path(package_root).resolve() / "install.sh"))
+    tail = "".join(" " + shlex.quote(option) for option in options)
+    if Path(package_root).resolve() == installed and "--project-root" not in options:
+        return ".ai-rules/install.sh generate" + tail  # relative: run from the consumer root
+    return "%s generate%s" % (shlex.quote(str(Path(package_root).resolve() / "install.sh")), tail)
 
 
 _OPTIONAL_HEADING_RE = re.compile(r"^##\s+Optional Rules\s*$", re.M)
@@ -151,7 +155,7 @@ def _conflict_lines(plan: Plan) -> str:
 
 def run_engine(mode: str, *, catalog: Any, resolved: Any, consumer_root: Path, package_root: Path,
                config_save: Optional[ConfigSave] = None, stdout: TextIO, stderr: TextIO,
-               config_input: Optional[ConfigInput] = None) -> int:
+               config_input: Optional[ConfigInput] = None, repair_options: Sequence[str] = ()) -> int:
     root = str(consumer_root)
     desired = render(catalog, Path(package_root), resolved.config)
     old = load_manifest(Path(consumer_root))
@@ -201,7 +205,7 @@ def run_engine(mode: str, *, catalog: Any, resolved: Any, consumer_root: Path, p
                 continue
             flag = " [blocked on apply]" if a.action == "conflict" else ""
             stdout.write("  %s: %s - %s%s\n" % (a.path, a.action, a.reason, flag))
-        stdout.write("repair: %s\n" % repair_command(Path(consumer_root), Path(package_root)))
+        stdout.write("repair: %s\n" % repair_command(Path(consumer_root), Path(package_root), repair_options))
         return EXIT_DRIFT
 
     if mode != "apply":

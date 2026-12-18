@@ -412,6 +412,8 @@ class _Builder:
         fm = frontmatter_end(text)
         if fm:
             head, rest = text[:fm], text[fm:]
+            if not head.endswith("\n"):  # a closer at the very end of the file: the block starts on its own line
+                head += "\r\n" if "\r\n" in head else "\n"
             new = head + region_text + ("\n" + rest if rest else "")
         else:
             new = entry.new_file_prefix + region_text + "\n" + text

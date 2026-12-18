@@ -34,6 +34,7 @@
 <div class="measure">
 <h2>Drift and unsafe overwrite</h2>
 <p><strong>Drift</strong> means the files on disk differ from what the config would generate: someone edited a generated file, deleted one, or the package or config changed since the last run. <code>generate --check</code> lists the differences, gives a repair command and exits <code>1</code>. It never repairs.</p>
+<p>A leftover recovery journal is handled by its state. A valid one is reported as drift by <code>generate --check</code> (exit <code>1</code>) and completed by <code>generate</code>. An unusable one, which is unreadable or fails validation, makes <code>generate</code>, <code>generate --check</code> and <code>generate --dry-run</code> all exit <code>3</code> with instructions, and nothing is changed.</p>
 <p>An <strong>unsafe overwrite</strong> is different. The generator refuses to replace content you edited inside a managed region, a destination that is not the expected type, or anything it does not own. The same changed region can report drift in check mode and refuse replacement on apply.</p>
 <p>To recover from drift:</p>
 </div>

@@ -222,6 +222,20 @@ def _check_flags(args: argparse.Namespace) -> None:
         raise UsageError("%s are mutually exclusive; choose one" % " and ".join(modes))
 
 
+def _repair_options(args: argparse.Namespace, root: Path) -> List[str]:
+    """The input and root options this run used, in a stable order, for the printed repair command."""
+    options: List[str] = []
+    if args.project_root:
+        options += ["--project-root", str(root)]  # resolved: the repair may run from another directory
+    if args.config:
+        options += ["--config", args.config]
+    if args.no_config:
+        options.append("--no-config")
+    for item in args.set:
+        options += ["--set", item]
+    return options
+
+
 def _run(args: argparse.Namespace, catalog: Catalog, *, stdin: TextIO, stdout: TextIO, stderr: TextIO,
          cwd: Path, package_root: Path, is_tty: Optional[bool]) -> int:
     _check_flags(args)
@@ -255,7 +269,8 @@ def _run(args: argparse.Namespace, catalog: Catalog, *, stdin: TextIO, stdout: T
             return EXIT_OK
         mode = "check" if args.check else "dry-run" if args.dry_run else "apply"
         return run_engine(mode, catalog=catalog, resolved=base, consumer_root=root, package_root=package_root,
-                          stdout=stdout, stderr=stderr, config_input=read_config)
+                          stdout=stdout, stderr=stderr, config_input=read_config,
+                          repair_options=_repair_options(args, root))
 
     # ---- init -----------------------------------------------------------
     interactive = not args.yes

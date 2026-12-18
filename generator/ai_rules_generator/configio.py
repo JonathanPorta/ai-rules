@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
 from .errors import BlockedError, Diagnostic, UsageError
+from .safefile import require_regular, special_kind
 
 CONFIG_NAMES = ("ai-rules.yaml", "ai-rules.yml", "ai-rules.json")
 DOTFILE_NAME = ".ai-rules"
@@ -100,15 +101,25 @@ def _inside(path: Path, parent: Path) -> bool:
     return base in resolved.parents
 
 
+def _refuse_special(path: Path, label: str) -> None:
+    """A FIFO, socket or device where a config may live is refused (exit 3), never silently skipped or opened."""
+    kind = special_kind(str(path))
+    if kind:
+        raise BlockedError("cannot read %s: it is a %s, not a regular file; nothing was changed. "
+                           "Move it aside, then rerun" % (label, kind))
+
+
 def discover_config(consumer_root: Path) -> Optional[Path]:
     """At most one of ai-rules.yaml/.yml/.json, or a regular ``.ai-rules`` file."""
     root = Path(consumer_root)
     found: List[Path] = []
     for name in CONFIG_NAMES:
         p = root / name
+        _refuse_special(p, name)
         if p.is_file():
             found.append(p)
     dot = root / DOTFILE_NAME
+    _refuse_special(dot, DOTFILE_NAME)
     if dot.is_file() and not dot.is_dir():
         found.append(dot)
     if len(found) > 1:
@@ -130,6 +141,7 @@ def resolve_config_path(consumer_root: Path, explicit: str, must_exist: bool = T
             "--config %s is a directory, not a config file" % explicit,
             [Diagnostic("not a file", source="--config", value=explicit, hint=hint or "name a YAML or JSON file")],
         )
+    _refuse_special(p, explicit)
     if must_exist and not p.is_file():
         raise UsageError(
             "--config %s does not exist" % explicit,
@@ -285,6 +297,7 @@ def parse_config(path: Path, label: Optional[str] = None) -> dict:
     p = Path(path)
     label = label or p.name
     try:
+        require_regular(str(p), label)  # before it is opened: a FIFO would block forever
         raw = p.read_bytes()
     except (FileNotFoundError, IsADirectoryError, NotADirectoryError) as exc:
         # The path itself is wrong: invalid input.
