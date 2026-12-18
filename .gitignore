@@ -19,3 +19,6 @@ tasks/
 _site/
 __pycache__/
 *.pyc
+
+# Golden render fixtures include dot-directories that personal ignore files often exclude.
+!tests/generator/fixtures/rendered/**
