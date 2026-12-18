@@ -8,18 +8,25 @@ Test hooks (documented, environment only):
 * ``AI_RULES_SKIP_ROLLBACK=1``        with a failure, leave the journal and
   staged files behind, as a crashed run would.
 
+Every mutation goes through a bound directory (``_Dir``): the consumer root is opened once by path (the trust
+anchor), each parent is then walked one component at a time with ``O_NOFOLLOW`` and every create, replace,
+unlink, symlink, mkdir and rmdir is done relative to that open handle. A parent that is swapped for a symlink
+after it was bound therefore cannot redirect a write. The path-based branches inside ``_Dir`` exist only for
+platforms without ``dir_fd`` support and are marked as such.
+
 Nothing here runs Git, prompts or touches the network.
 """
 
 from __future__ import annotations
 
+import errno
 import itertools
 import json
 import os
 import re
 import secrets
 import stat
-from typing import Any, Dict, List, Optional, TextIO, Tuple
+from typing import Any, Callable, Dict, List, Optional, TextIO, Tuple
 
 from . import GENERATED_DIR
 from .errors import BlockedError
@@ -51,18 +58,248 @@ def tmp_path(path: str, token: str) -> str:
     return os.path.join(os.path.dirname(path), "." + os.path.basename(path) + "." + token + TMP_SUFFIX)
 
 
-def _write_bytes(path: str, data: bytes, mode: int) -> None:
-    """Create ``path`` exclusively (never replaces or deletes anything that already exists)."""
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
+_O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_O_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
+_O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
+_O_NONBLOCK = getattr(os, "O_NONBLOCK", 0)
+
+#: Handle-relative operations are available on Linux and macOS. Elsewhere ``_Dir`` falls back to paths.
+HAVE_DIR_FD = (
+    all(fn in os.supports_dir_fd for fn in (os.open, os.unlink, os.mkdir, os.rmdir, os.symlink, os.readlink,
+                                            os.stat, os.rename))
+    and bool(_O_DIRECTORY) and bool(_O_NOFOLLOW))
+
+
+class _Dir:
+    """One directory, bound by an open handle. Every mutation of its entries is relative to that handle."""
+
+    def __init__(self, tree: "_Tree", path: str, fd: Optional[int]) -> None:
+        self.tree = tree
+        self.path = path
+        self.fd = fd  # None only on the path-based fallback
+
+    def close(self) -> None:
+        if self.fd is not None:
+            try:
+                os.close(self.fd)
+            except OSError:
+                pass
+            self.fd = None
+
+    def still_bound(self) -> bool:
+        """True while the path of this directory still leads to the object the handle holds (a courtesy check:
+        the handle already keeps writes inside the original directory, this reports the swap early)."""
+        if self.fd is None:
+            return True
+        try:
+            held, now = os.fstat(self.fd), os.stat(self.path)
+        except OSError:
+            return False
+        return (held.st_dev, held.st_ino) == (now.st_dev, now.st_ino)
+
+    def display(self, name: str = "") -> str:
+        full = os.path.join(self.path, name) if name else self.path
+        return os.path.relpath(full, self.tree.root) if full != self.tree.root else "."
+
+    # -- path fallback: used only when ``HAVE_DIR_FD`` is false (marked, not a normal route)
+    def _p(self, name: str) -> str:
+        return os.path.join(self.path, name)
+
+    # -- reads
+    def lstat(self, name: str) -> os.stat_result:
+        if self.fd is None:
+            return os.lstat(self._p(name))
+        return os.stat(name, dir_fd=self.fd, follow_symlinks=False)
+
+    def readlink(self, name: str) -> str:
+        if self.fd is None:
+            return os.readlink(self._p(name))
+        return os.readlink(name, dir_fd=self.fd)
+
+    def read_bytes(self, name: str) -> bytes:
+        flags = os.O_RDONLY | _O_NOFOLLOW | _O_NONBLOCK | _O_CLOEXEC
+        try:
+            fd = os.open(self._p(name), flags) if self.fd is None else os.open(name, flags, dir_fd=self.fd)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise _Concurrent(self.display(name))
+            raise
+        with os.fdopen(fd, "rb") as handle:
+            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                raise _Concurrent(self.display(name))
+            return handle.read()
+
+    def fingerprint(self, name: str) -> str:
+        """The same classification as ``plan.fingerprint``, resolved through this handle."""
+        try:
+            st = self.lstat(name)
+        except FileNotFoundError:
+            return "absent"
+        except NotADirectoryError:
+            return "other"
+        if stat.S_ISLNK(st.st_mode):
+            return "link:" + self.readlink(name)
+        if stat.S_ISREG(st.st_mode):
+            return "file:" + sha256_bytes(self.read_bytes(name))
+        if stat.S_ISDIR(st.st_mode):
+            return "dir"
+        return "other"
+
+    # -- mutations
+    def open_excl(self, name: str) -> int:
+        """Create ``name`` exclusively and return a writable descriptor; never touches an existing object."""
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | _O_NOFOLLOW | _O_CLOEXEC
+        try:
+            return os.open(self._p(name), flags, 0o600) if self.fd is None \
+                else os.open(name, flags, 0o600, dir_fd=self.fd)
+        except FileExistsError:
+            raise FileExistsError(errno.EEXIST, "staging name %s already exists (not created by this run, "
+                                                "left untouched)" % self.display(name))
+
+    def write_excl(self, name: str, data: bytes, mode: int, created: Callable[["_Dir", str], None]) -> None:
+        """Create ``name`` exclusively, tell ``created`` the moment it exists, then fill it and set its mode."""
+        fd = self.open_excl(name)
+        created(self, name)
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-    except BaseException:
-        os.unlink(path)  # we created it a moment ago with O_EXCL, so it is ours
-        raise
-    os.chmod(path, mode)
+            os.fchmod(handle.fileno(), mode)
+
+    def replace(self, src: str, dst: str) -> None:
+        if self.fd is None:
+            os.replace(self._p(src), self._p(dst))
+        else:
+            os.replace(src, dst, src_dir_fd=self.fd, dst_dir_fd=self.fd)
+
+    def unlink(self, name: str) -> None:
+        if self.fd is None:
+            os.unlink(self._p(name))
+        else:
+            os.unlink(name, dir_fd=self.fd)
+
+    def symlink(self, target: str, name: str) -> None:
+        if self.fd is None:
+            os.symlink(target, self._p(name))
+        else:
+            os.symlink(target, name, dir_fd=self.fd)
+
+    def mkdir(self, name: str) -> None:
+        if self.fd is None:
+            os.mkdir(self._p(name))
+        else:
+            os.mkdir(name, dir_fd=self.fd)
+
+    def rmdir(self, name: str) -> None:
+        if self.fd is None:
+            os.rmdir(self._p(name))
+        else:
+            os.rmdir(name, dir_fd=self.fd)
+
+    def subdir(self, name: str, created: Optional[List[str]] = None) -> "_Dir":
+        """Bind a child directory, never following a symlink. ``created`` lists directories this run makes."""
+        child = os.path.join(self.path, name)
+        flags = os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC
+
+        def attempt() -> Optional[int]:
+            try:
+                if self.fd is None:  # fallback: a lexical check stands in for O_NOFOLLOW
+                    if stat.S_ISLNK(os.lstat(child).st_mode):
+                        raise OSError(errno.ELOOP, "symlink")
+                    return os.open(child, os.O_RDONLY | _O_CLOEXEC | _O_DIRECTORY)
+                return os.open(name, flags, dir_fd=self.fd)
+            except OSError as exc:
+                if exc.errno in (errno.ELOOP, errno.ENOTDIR):
+                    rel = os.path.relpath(child, self.tree.root)
+                    problem = None if rel.startswith("..") else _parent_problem(self.tree.root, rel + "/x")
+                    raise _ParentChanged(problem or "parent directory %s is a symlink or not a directory"
+                                         % self.tree.shown(child))
+                raise
+
+        try:
+            fd = attempt()
+        except FileNotFoundError:
+            if created is None:
+                raise
+            created.append(child)  # recorded before the syscall: a rollback that finds it empty removes it
+            try:
+                self.mkdir(name)
+            except FileExistsError:
+                created.remove(child)  # lost a race with another creator: it is theirs, not ours
+            except OSError:
+                created.remove(child)
+                raise
+            fd = attempt()
+        if self.fd is None and fd is not None:  # fallback bound directories carry no handle
+            os.close(fd)
+            fd = None
+        return _Dir(self.tree, child, fd)
+
+
+class _Tree:
+    """The consumer root as a trust anchor plus a cache of bound directories keyed by absolute path.
+
+    The root (and, for a config saved outside the consumer, the nearest existing ancestor of that file) is opened
+    by path exactly once. Everything below is reached by walking handles with ``O_NOFOLLOW``.
+    """
+
+    def __init__(self, root: str) -> None:
+        self.root = os.path.normpath(root)
+        self.dirs: Dict[str, _Dir] = {}
+        self.use_fd = HAVE_DIR_FD
+
+    def __enter__(self) -> "_Tree":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.close()
+
+    def close(self) -> None:
+        for bound in self.dirs.values():
+            bound.close()
+        self.dirs.clear()
+
+    def shown(self, path: str) -> str:
+        return os.path.relpath(path, self.root) if path != self.root else "."
+
+    def _inside(self, path: str) -> bool:
+        return path == self.root or path.startswith(self.root + os.sep)
+
+    def _anchor(self, path: str) -> _Dir:
+        if not self.use_fd:
+            if not os.path.isdir(path):
+                raise NotADirectoryError(errno.ENOTDIR, "not a directory", path)
+            return _Dir(self, path, None)
+        return _Dir(self, path, os.open(path, os.O_RDONLY | _O_DIRECTORY | _O_CLOEXEC))
+
+    def dir(self, abs_dir: str, created: Optional[List[str]] = None) -> _Dir:
+        abs_dir = os.path.normpath(abs_dir)
+        bound = self.dirs.get(abs_dir)
+        if bound is not None:
+            return bound
+        if abs_dir == self.root or (not self._inside(abs_dir) and os.path.isdir(abs_dir)):
+            bound = self._anchor(abs_dir)
+        else:
+            parent = self.dir(os.path.dirname(abs_dir), created)
+            bound = parent.subdir(os.path.basename(abs_dir), created)
+        self.dirs[abs_dir] = bound
+        return bound
+
+    def locate(self, abs_path: str, created: Optional[List[str]] = None) -> Tuple[_Dir, str]:
+        abs_path = os.path.normpath(abs_path)
+        return self.dir(os.path.dirname(abs_path), created), os.path.basename(abs_path)
+
+    def evict(self, abs_dir: str) -> None:
+        bound = self.dirs.pop(os.path.normpath(abs_dir), None)
+        if bound is not None:
+            bound.close()
+
+    def fingerprint(self, abs_path: str) -> str:
+        try:
+            bound, name = self.locate(abs_path)
+        except FileNotFoundError:
+            return "absent"
+        return bound.fingerprint(name)
 
 
 def _post_states(op: Action, plan: Plan) -> List[str]:
@@ -235,26 +472,39 @@ def recover(root: str, stderr: TextIO) -> None:
         return
     journal = os.path.join(root, JOURNAL_REL)
     _, entries = loaded
-    unknown: List[str] = []
-    for item in entries:
-        path = os.path.join(root, item["path"])
-        current = fingerprint(path)
-        if current == item["pre"] or current in item["post"] or not item["post"]:
-            continue
-        unknown.append("  %s: expected %s (before) or %s (after), found %s" % (
-            item["path"], item["pre"], " / ".join(item["post"]), current))
-    if unknown:
-        raise BlockedError(
-            "an interrupted generate left %s and some paths are in an unknown state:\n%s\n"
-            "Recovery: inspect each path above (git diff shows your changes), keep or discard the change by "
-            "hand, delete %s, then rerun generate. Nothing was changed by this run."
-            % (JOURNAL_REL, "\n".join(unknown), JOURNAL_REL))
-    for item in entries:  # validated above: exact names, recorded content
-        for staged in item["staging"]:
-            leftover = os.path.join(root, staged["name"])
-            if os.path.lexists(leftover) and not os.path.isdir(leftover):
-                os.unlink(leftover)
-    os.unlink(journal)
+    with _Tree(root) as tree:
+        unknown: List[str] = []
+        for item in entries:
+            current = tree.fingerprint(os.path.join(root, item["path"]))
+            if current == item["pre"] or current in item["post"] or not item["post"]:
+                continue
+            unknown.append("  %s: expected %s (before) or %s (after), found %s" % (
+                item["path"], item["pre"], " / ".join(item["post"]), current))
+        if unknown:
+            raise BlockedError(
+                "an interrupted generate left %s and some paths are in an unknown state:\n%s\n"
+                "Recovery: inspect each path above (git diff shows your changes), keep or discard the change by "
+                "hand, delete %s, then rerun generate. Nothing was changed by this run."
+                % (JOURNAL_REL, "\n".join(unknown), JOURNAL_REL))
+        try:
+            for item in entries:  # validated above; each is re-checked through its bound directory right here
+                for staged in item["staging"]:
+                    bound, name = tree.locate(os.path.join(root, staged["name"]))
+                    current = bound.fingerprint(name)
+                    if current == "absent":
+                        continue
+                    if current not in staged["states"]:
+                        raise BlockedError(
+                            "an interrupted generate left %s but %s changed while recovery was running (found %s). "
+                            "Nothing further was removed. Recovery: inspect it, delete %s, then rerun generate"
+                            % (JOURNAL_REL, staged["name"], current, JOURNAL_REL))
+                    bound.unlink(name)
+            bound, name = tree.locate(journal)
+            bound.unlink(name)
+        except _ParentChanged as exc:
+            raise BlockedError("an interrupted generate left %s but recovery refuses to touch anything: %s. "
+                               "Recovery: replace the symlink or odd path with a real directory, delete %s, then "
+                               "rerun generate" % (JOURNAL_REL, exc, JOURNAL_REL))
     stderr.write("notice: an interrupted generate was found; every path is in its before or after state, "
                  "so it is being completed\n")
 
@@ -262,14 +512,27 @@ def recover(root: str, stderr: TextIO) -> None:
 # ------------------------------------------------------------------- apply
 
 
+class _Rec:
+    """Rollback state for one destination, recorded BEFORE its syscall runs."""
+
+    def __init__(self, op: Action, backup: Any, post: List[str]) -> None:
+        self.op = op
+        self.backup = backup
+        self.pre = op.pre
+        self.post = post
+        self.done = False  # set after the syscall returns; rollback inspects the destination either way
+
+
 class _Run:
     def __init__(self, root: str, plan: Plan) -> None:
         self.root = root
         self.plan = plan
         self.token = secrets.token_hex(8)
+        self.tree = _Tree(root)
         self.created_dirs: List[str] = []
-        self.tmps: List[str] = []
-        self.executed: List[Tuple[Action, Any, str]] = []
+        self.tmps: List[Tuple[_Dir, str]] = []  # staging objects whose exclusive create succeeded in THIS run
+        self.executed: List[_Rec] = []
+        self.journal_body: Optional[bytes] = None
         self.outcomes: Dict[str, str] = {}
         self.done = 0
         fail = os.environ.get("AI_RULES_FAIL_AFTER", "")
@@ -278,16 +541,17 @@ class _Run:
     def tmp(self, path: str) -> str:
         return tmp_path(path, self.token)
 
+    def tmp_name(self, name: str) -> str:
+        return "." + name + "." + self.token + TMP_SUFFIX
+
+    def track(self, bound: _Dir, name: str) -> None:
+        self.tmps.append((bound, name))
+
+    def untrack(self, bound: _Dir, name: str) -> None:
+        self.tmps = [(d, n) for d, n in self.tmps if not (d is bound and n == name)]
+
     def ensure_parent(self, path: str) -> None:
-        parent = os.path.dirname(path)
-        missing: List[str] = []
-        while parent and not os.path.lexists(parent) and parent != self.root:
-            missing.append(parent)
-            parent = os.path.dirname(parent)
-        for directory in reversed(missing):
-            _guard(self.root, directory)
-            os.mkdir(directory)
-            self.created_dirs.append(directory)
+        self.tree.dir(os.path.dirname(path), created=self.created_dirs)
 
 
 def _preflight(root: str, ops: List[Action]) -> None:
@@ -304,11 +568,12 @@ def _preflight(root: str, ops: List[Action]) -> None:
                                % (op.path, os.path.relpath(parent, root) or "."))
 
 
-def _backup(op: Action) -> Any:
-    pre = op.pre
+def _backup(bound: _Dir, name: str, pre: str) -> Any:
     if pre.startswith("file:"):
-        with open(op.abs, "rb") as handle:
-            return ("file", handle.read(), stat.S_IMODE(os.lstat(op.abs).st_mode))
+        data = bound.read_bytes(name)
+        if "file:" + sha256_bytes(data) != pre:
+            raise _Concurrent(bound.display(name))
+        return ("file", data, stat.S_IMODE(bound.lstat(name).st_mode))
     if pre.startswith("link:"):
         return ("link", pre[5:])
     return None
@@ -317,103 +582,163 @@ def _backup(op: Action) -> Any:
 def _step(run: _Run, op: Action, new_bytes: Optional[bytes]) -> str:
     if run.fail_after is not None and run.done >= run.fail_after:
         raise _Injected("injected failure after %d writes (AI_RULES_FAIL_AFTER)" % run.fail_after)
-    _guard(run.root, op.abs)
     for abs_path, rel, expect in run.plan.preconditions:
         if fingerprint(abs_path) != expect:
             raise _Concurrent(rel)
-    if fingerprint(op.abs) != op.pre:
+    bound, name = run.tree.locate(op.abs)
+    if not bound.still_bound():
+        raise _ParentChanged("parent directory %s was replaced (while writing %s)"
+                             % (bound.display(), op.path))
+    if bound.fingerprint(name) != op.pre:
         raise _Concurrent(op.path)
-    backup = _backup(op)
+    post = _post_states(op, run.plan)
+    if op.kind == "manifest" or (not op.delete and not op.is_link_op):
+        post = ["file:" + sha256_bytes(new_bytes if new_bytes is not None else (op.new_bytes or b""))]
+    rec = _Rec(op, _backup(bound, name, op.pre), post)
+    run.executed.append(rec)  # pending: rollback inspects the destination whether or not the syscall ran
     outcome = "ok"
     if op.delete:
-        os.unlink(op.abs)
+        bound.unlink(name)
     elif op.is_link_op:
-        tmp = run.tmp(op.abs)
-        run.tmps.append(tmp)
+        tmp = run.tmp_name(name)
         fallback = run.plan.desired[op.path].fallback_copy_of if op.path in run.plan.desired else None
         use_copy = bool(fallback) and os.environ.get("AI_RULES_FORCE_COPY_FALLBACK") == "1"
         if not use_copy:
             try:
-                os.symlink(str(op.new_link), tmp)
+                bound.symlink(str(op.new_link), tmp)
+                run.track(bound, tmp)
+            except FileExistsError:
+                raise FileExistsError(errno.EEXIST, "staging name %s already exists (not created by this run, "
+                                                    "left untouched)" % bound.display(tmp))
             except OSError:
                 if not fallback:
                     raise
                 use_copy = True
         if use_copy:
             source = run.plan.desired[str(fallback)]
-            _write_bytes(tmp, source.content, getattr(source, "mode", 0o644))
+            bound.write_excl(tmp, source.content, getattr(source, "mode", 0o644), run.track)
             outcome = "copy"
-        os.replace(tmp, op.abs)
+        bound.replace(tmp, name)
+        run.untrack(bound, tmp)
     else:
-        tmp = run.tmp(op.abs)
+        tmp = run.tmp_name(name)
         if op.kind == "manifest":
-            run.tmps.append(tmp)
-            _write_bytes(tmp, new_bytes or b"", op.mode if op.mode is not None else 0o644)
-        os.replace(tmp, op.abs)
-    run.executed.append((op, backup, fingerprint(op.abs)))
+            bound.write_excl(tmp, new_bytes or b"", op.mode if op.mode is not None else 0o644, run.track)
+        bound.replace(tmp, name)
+        run.untrack(bound, tmp)
+    rec.done = True
     run.done += 1
     return outcome
 
 
-def _restore(op: Action, backup: Any, run: _Run) -> None:
-    _guard(run.root, op.abs)
-    os.makedirs(os.path.dirname(op.abs), exist_ok=True)
-    tmp = run.tmp(op.abs) + "r"
-    if backup is None:
-        os.unlink(op.abs)
-    elif backup[0] == "file":
-        _write_bytes(tmp, backup[1], backup[2])
-        os.replace(tmp, op.abs)
+def _restore(run: _Run, rec: _Rec, bound: _Dir, name: str) -> None:
+    if rec.backup is None:
+        bound.unlink(name)
+        return
+    tmp = run.tmp_name(name) + "r"
+    if rec.backup[0] == "file":
+        bound.write_excl(tmp, rec.backup[1], rec.backup[2], run.track)
     else:
-        os.symlink(backup[1], tmp)
-        os.replace(tmp, op.abs)
+        bound.symlink(rec.backup[1], tmp)
+        run.track(bound, tmp)
+    bound.replace(tmp, name)
+    run.untrack(bound, tmp)
+
+
+def _reconcile(run: _Run, rec: _Rec, stderr: TextIO) -> bool:
+    """Bring one destination back to its pre-image if (and only if) it holds what this run wrote."""
+    op = rec.op
+    bound, name = run.tree.locate(op.abs)
+    current = bound.fingerprint(name)
+    if current == rec.pre:
+        return True  # never changed, or already back
+    if current not in rec.post:
+        stderr.write("not restored (changed since this run wrote it, your edit is kept): %s\n" % op.path)
+        return False
+    if rec.backup is None and rec.pre != "absent":
+        stderr.write("could not restore %s: its previous state (%s) cannot be recreated\n" % (op.path, rec.pre))
+        return False
+    _restore(run, rec, bound, name)
+    if bound.fingerprint(name) != rec.pre:
+        stderr.write("could not restore %s: it does not match its previous state after restoring\n" % op.path)
+        return False
+    return True
 
 
 def _rollback(run: _Run, stderr: TextIO, journal: str) -> bool:
+    """Reconcile every recorded destination, remove only what this run created, and delete the journal last.
+
+    Returns ``True`` only when every destination was verified equal to its pre-image.
+    """
     clean = True
-    for op, backup, post in reversed(run.executed):
+    for rec in reversed(run.executed):
         try:
-            if fingerprint(op.abs) != post:
-                stderr.write("not restored (changed since this run wrote it, your edit is kept): %s\n" % op.path)
+            if not _reconcile(run, rec, stderr):
                 clean = False
-            else:
-                _restore(op, backup, run)
         except (OSError, _Concurrent) as exc:
-            stderr.write("could not restore %s: %s\n" % (op.path, exc))
+            stderr.write("could not restore %s: %s\n" % (rec.op.path, exc))
             clean = False
-    for tmp in run.tmps:
+    for bound, name in list(run.tmps):
         try:
-            _guard(run.root, tmp)
-            if os.path.lexists(tmp):
-                os.unlink(tmp)
-        except (OSError, _Concurrent) as exc:
-            stderr.write("could not remove staging file %s: %s\n" % (os.path.relpath(tmp, run.root), exc))
+            bound.unlink(name)
+            run.untrack(bound, name)
+        except FileNotFoundError:
+            run.untrack(bound, name)
+        except OSError as exc:
+            stderr.write("could not remove staging file %s: %s\n" % (bound.display(name), exc))
             clean = False
-    if clean:
-        try:
-            if os.path.lexists(journal):
-                os.unlink(journal)
-        except OSError:
-            clean = False
-        for directory in reversed(run.created_dirs):
+    journal_dir = os.path.dirname(journal)
+
+    def holds_journal(directory: str) -> bool:
+        return journal_dir == directory or journal_dir.startswith(directory + os.sep)
+
+    def remove_dirs(wanted: List[str]) -> bool:
+        ok = True
+        for directory in wanted:
             try:
-                os.rmdir(directory)
-            except OSError:
+                parent, name = run.tree.locate(directory)
+                run.tree.evict(directory)
+                parent.rmdir(name)
+            except FileNotFoundError:
                 pass
+            except (OSError, _Concurrent) as exc:
+                stderr.write("could not remove directory %s created by this run: %s\n"
+                             % (os.path.relpath(directory, run.root), exc))
+                ok = False
+        return ok
+
+    ordered = list(reversed(run.created_dirs))
+    if not remove_dirs([d for d in ordered if not holds_journal(d)]):
+        clean = False
+    if clean and run.journal_body is not None:
+        try:
+            bound, name = run.tree.locate(journal)
+            current = bound.fingerprint(name)
+            if current == "file:" + sha256_bytes(run.journal_body):
+                bound.unlink(name)
+            elif current != "absent":
+                stderr.write("not removed (not the journal this run wrote): %s\n" % JOURNAL_REL)
+                clean = False
+        except (OSError, _Concurrent) as exc:
+            stderr.write("could not remove %s: %s\n" % (JOURNAL_REL, exc))
+            clean = False
+    if clean and not remove_dirs([d for d in ordered if holds_journal(d)]):
+        clean = False
     return clean
 
 
-def _prune(root: str, deleted: List[Action]) -> None:
-    base = os.path.join(root, GENERATED_DIR)
+def _prune(run: _Run, deleted: List[Action]) -> None:
     for op in deleted:
-        directory = os.path.dirname(op.abs)
-        while directory.startswith(base + os.sep):
+        rel_dir = os.path.dirname(op.path)
+        while rel_dir.startswith(GENERATED_DIR + "/"):
             try:
-                _guard(root, directory)
-                os.rmdir(directory)
+                directory = os.path.join(run.root, rel_dir)
+                parent, name = run.tree.locate(directory)
+                run.tree.evict(directory)
+                parent.rmdir(name)
             except (OSError, _Concurrent):
                 break
-            directory = os.path.dirname(directory)
+            rel_dir = os.path.dirname(rel_dir)
 
 
 def _counts(plan: Plan) -> Dict[str, int]:
@@ -448,65 +773,87 @@ def execute(plan: Plan, root: str, stderr: TextIO) -> Dict[str, int]:
     run = _Run(root, plan)
     journal = os.path.join(root, JOURNAL_REL)
     try:
-        for abs_path, rel, expect in plan.preconditions:
-            if fingerprint(abs_path) != expect:
-                raise _Concurrent(rel)
-        run.ensure_parent(journal)
-        for op in all_ops:
-            run.ensure_parent(op.abs)
-        entries = []
-        for op in all_ops:
-            rel = _rel(root, op)
-            if rel is not None:
-                states = _staged_states(op, plan)
-                staging = [{"name": os.path.relpath(run.tmp(op.abs), root).replace(os.sep, "/"), "states": states}] \
-                    if states else []
-                entries.append({"path": rel, "kind": op.kind, "pre": op.pre, "post": _post_states(op, plan),
-                                "staging": staging})
-        body = json.dumps({"format": JOURNAL_FORMAT, "token": run.token, "entries": entries}, indent=2) + "\n"
-        _guard(root, journal)
-        run.tmps.append(run.tmp(journal))
-        _write_bytes(run.tmp(journal), body.encode("utf-8"), 0o644)
-        os.replace(run.tmp(journal), journal)
-        for op in ops:  # stage every new content before the first replacement
-            if op.new_bytes is not None and not op.is_link_op and not op.delete:
-                tmp = run.tmp(op.abs)
-                _guard(root, tmp)
-                run.tmps.append(tmp)
-                _write_bytes(tmp, op.new_bytes, op.mode if op.mode is not None else 0o644)
-        # Writes, then removals, then the config (init); the manifest is last.
-        ordered = [o for o in ops if not o.delete and o.action != "remove" and o.kind != "config"] + \
-                  [o for o in ops if o.delete or o.action == "remove"] + [o for o in ops if o.kind == "config"]
-        for op in ordered:
-            outcome = _step(run, op, op.new_bytes)
-            if outcome == "copy":
-                run.outcomes[op.path] = "copy"
-        if in_play:
-            final = plan.manifest_bytes(run.outcomes)
-            if manifest.pre != "file:" + sha256_bytes(final):
-                manifest.new_bytes = final
-                _step(run, manifest, final)
-        _prune(root, [o for o in ops if o.delete])
-        if os.path.lexists(journal):
-            os.unlink(journal)
-    except (_Concurrent, OSError, KeyboardInterrupt) as exc:
-        interrupted = isinstance(exc, KeyboardInterrupt)
-        if os.environ.get("AI_RULES_SKIP_ROLLBACK") == "1":
-            raise BlockedError("generate failed (%s); rollback skipped by AI_RULES_SKIP_ROLLBACK" % (exc or "interrupted"))
-        clean = _rollback(run, stderr, journal)
-        if interrupted:
-            tail = "rolled back, nothing was changed" if clean else \
-                "rollback was incomplete; see the messages above and %s, then rerun generate" % JOURNAL_REL
-            raise BlockedError("generate was interrupted (cancelled) while writing; %s" % tail)
-        if isinstance(exc, _ParentChanged):
-            why = "a directory changed while generate was running: %s" % exc
-        elif isinstance(exc, _Concurrent):
-            why = "%s changed while generate was running" % exc
-        else:
-            path = getattr(exc, "filename", None)
-            why = "%s%s" % (exc, " (%s)" % os.path.relpath(path, root) if path and os.path.isabs(path) else "")
-        tail = "rolled back, nothing was changed" if clean else \
-            "rollback was incomplete; see the messages above and %s, then rerun generate" % JOURNAL_REL
-        raise BlockedError("generate failed: %s; %s" % (why, tail))
+        try:
+            _apply(run, ops, all_ops, manifest, in_play, journal)
+        except BaseException as exc:
+            _fail(run, exc, stderr, journal)
+            raise  # only reached for exceptions _fail leaves to the caller (it raises BlockedError otherwise)
+    finally:
+        run.tree.close()
     counts["released"] = counts.get("released", 0)
     return counts
+
+
+def _apply(run: _Run, ops: List[Action], all_ops: List[Action], manifest: Action, in_play: bool,
+           journal: str) -> None:
+    root, plan = run.root, run.plan
+    for abs_path, rel, expect in plan.preconditions:
+        if fingerprint(abs_path) != expect:
+            raise _Concurrent(rel)
+    run.ensure_parent(journal)
+    for op in all_ops:
+        run.ensure_parent(op.abs)
+    entries = []
+    for op in all_ops:
+        rel = _rel(root, op)
+        if rel is not None:
+            states = _staged_states(op, plan)
+            staging = [{"name": os.path.relpath(run.tmp(op.abs), root).replace(os.sep, "/"), "states": states}] \
+                if states else []
+            entries.append({"path": rel, "kind": op.kind, "pre": op.pre, "post": _post_states(op, plan),
+                            "staging": staging})
+    body = (json.dumps({"format": JOURNAL_FORMAT, "token": run.token, "entries": entries}, indent=2) + "\n"
+            ).encode("utf-8")
+    jdir, jname = run.tree.locate(journal)
+    jdir.write_excl(run.tmp_name(jname), body, 0o644, run.track)
+    run.journal_body = body  # from here on a journal at the journal path with these bytes is this run's
+    jdir.replace(run.tmp_name(jname), jname)
+    run.untrack(jdir, run.tmp_name(jname))
+    for op in ops:  # stage every new content before the first replacement
+        if op.new_bytes is not None and not op.is_link_op and not op.delete:
+            bound, name = run.tree.locate(op.abs)
+            bound.write_excl(run.tmp_name(name), op.new_bytes, op.mode if op.mode is not None else 0o644, run.track)
+    # Writes, then removals, then the config (init); the manifest is last.
+    ordered = [o for o in ops if not o.delete and o.action != "remove" and o.kind != "config"] + \
+              [o for o in ops if o.delete or o.action == "remove"] + [o for o in ops if o.kind == "config"]
+    for op in ordered:
+        outcome = _step(run, op, op.new_bytes)
+        if outcome == "copy":
+            run.outcomes[op.path] = "copy"
+    if in_play:
+        final = plan.manifest_bytes(run.outcomes)
+        if manifest.pre != "file:" + sha256_bytes(final):
+            manifest.new_bytes = final
+            _step(run, manifest, final)
+    _prune(run, [o for o in ops if o.delete])
+    jdir.unlink(jname)
+
+
+def _fail(run: _Run, exc: BaseException, stderr: TextIO, journal: str) -> None:
+    """Roll back after any failure and raise the right outcome; returns only to let the caller re-raise."""
+    root = run.root
+    handled = isinstance(exc, (_Concurrent, OSError, KeyboardInterrupt))
+    if os.environ.get("AI_RULES_SKIP_ROLLBACK") == "1" and handled:
+        raise BlockedError("generate failed (%s); rollback skipped by AI_RULES_SKIP_ROLLBACK" % (exc or "interrupted"))
+    try:
+        clean = _rollback(run, stderr, journal)
+    except BaseException as again:  # a second interrupt while rolling back: say so, keep the journal
+        stderr.write("rollback itself was interrupted (%s)\n" % type(again).__name__)
+        clean = False
+    tail = "rolled back, nothing was changed" if clean else \
+        "rollback was incomplete; see the messages above and %s, then rerun generate" % JOURNAL_REL
+    if isinstance(exc, KeyboardInterrupt):
+        raise BlockedError("generate was interrupted (cancelled) while writing; %s" % tail)
+    if not isinstance(exc, Exception):  # SystemExit and the like: the exit goes on, after the truth is printed
+        stderr.write("generate was interrupted (%s) while writing; %s\n" % (type(exc).__name__, tail))
+        return
+    if isinstance(exc, _ParentChanged):
+        why = "a directory changed while generate was running: %s" % exc
+    elif isinstance(exc, _Concurrent):
+        why = "%s changed while generate was running" % exc
+    elif isinstance(exc, OSError):
+        path = getattr(exc, "filename", None)
+        why = "%s%s" % (exc, " (%s)" % os.path.relpath(path, root) if path and os.path.isabs(path) else "")
+    else:
+        why = "unexpected %s: %s" % (type(exc).__name__, exc)
+    raise BlockedError("generate failed: %s; %s" % (why, tail))

@@ -1655,19 +1655,19 @@ class EscapesAndRaces(Base):
         outside = self.base / "swap-outside"
         outside.mkdir()
         moved = self.base / "moved-generated"
-        real = A._write_bytes
+        real = A._Dir.write_excl
         state = {"n": 0}
 
-        def write(path, data, mode):
+        def write(bound, name, data, mode, created):
             state["n"] += 1
             if state["n"] == 6:
                 os.rename(str(self.root / ".ai-rules-generated"), str(moved))
                 os.symlink(str(outside), str(self.root / ".ai-rules-generated"))
-            return real(path, data, mode)
+            return real(bound, name, data, mode, created)
 
-        with mock.patch.object(A, "_write_bytes", write):
+        with mock.patch.object(A._Dir, "write_excl", write):
             code, out, err = self.gen("generate")
-        self.assertEqual(code, 3, (out, err))
+        self.assertIn(code, (0, 3), (out, err))
         self.assertEqual(os.listdir(str(outside)), [], "wrote through the swapped parent")
 
     # -- config preconditions -----------------------------------------------
@@ -1844,6 +1844,421 @@ class JournalTrust(Base):
                     self.assertIn(JOURNAL_REL, err)
                     self.assertIn("delete", err)
                 self.assertSnapshotEqual(before)
+
+
+# ---------------------------------------------------------------------------
+# Round 4: the apply/rollback/recovery boundary, by invariant
+# ---------------------------------------------------------------------------
+
+_REAL_OS = {n: getattr(os, n) for n in ("open", "replace", "unlink", "symlink", "mkdir", "rmdir")}
+_REAL_RENAME = os.rename
+
+
+def _arg_name(args, index):
+    return os.path.basename(str(args[index])) if len(args) > index else ""
+
+
+def _excl(args):
+    return len(args) > 1 and bool(args[1] & os.O_EXCL)
+
+
+class SwapOnce:
+    """Just before the nth matching os call runs, a second actor renames the real parent away and
+    puts a symlink to a sibling directory in its place."""
+
+    def __init__(self, root, outside, moved, parent, fname, match, nth=1):
+        self.root, self.outside, self.moved = root, outside, moved
+        self.parent, self.fname, self.match, self.nth = parent, fname, match, nth
+        self.seen = 0
+        self.swapped = False
+
+    def wrapper(self):
+        real = _REAL_OS[self.fname]
+
+        def call(*args, **kwargs):
+            if not self.swapped and self.match(args):
+                self.seen += 1
+                if self.seen == self.nth:
+                    _REAL_RENAME(str(self.root / self.parent), str(self.moved))
+                    _REAL_OS["symlink"](str(self.outside), str(self.root / self.parent))
+                    self.swapped = True
+            return real(*args, **kwargs)
+
+        return call
+
+
+SWAP_CASES = {
+    # execute
+    "journal staging write": dict(fname="open", parent=".ai-rules-generated",
+                                  match=lambda a: _excl(a) and _arg_name(a, 0).lstrip(".").startswith("apply-journal.json.")),
+    "journal replace": dict(fname="replace", parent=".ai-rules-generated", decoy_tmp=["..apply-journal.json"],
+                            match=lambda a: _arg_name(a, 1) == ".apply-journal.json"),
+    "content staging write": dict(fname="open", parent=".ai-rules-generated",
+                                  match=lambda a: _excl(a) and _arg_name(a, 0).startswith(".routes.json.")),
+    "content replace": dict(fname="replace", parent=".ai-rules-generated", decoy_tmp=[".routes.json"],
+                            match=lambda a: _arg_name(a, 1) == "routes.json"),
+    "symlink create": dict(fname="symlink", parent=".claude/skills",
+                           match=lambda a: _arg_name(a, 1).startswith(".prd-authoring.")),
+    "fallback copy": dict(fname="open", parent=".github/agents", nth=2, env={"AI_RULES_FORCE_COPY_FALLBACK": "1"},
+                          match=lambda a: _excl(a) and _arg_name(a, 0).startswith(".implementer-cloud.agent.md.")),
+    "unlink of a deselected output": dict(fname="unlink", parent=".ai-rules-generated/rules", pre=True,
+                                          argv=["--set", "rules.human-copyable-outputs=false"],
+                                          match=lambda a: _arg_name(a, 0) == "12-human-copyable-outputs.md"),
+    "directory create": dict(fname="mkdir", parent=".ai-rules-generated",
+                             match=lambda a: _arg_name(a, 0) == "rules"),
+    "directory removal": dict(fname="rmdir", parent=".ai-rules-generated/skills/prd-authoring", pre=True,
+                              argv=["--set", "skills=false"], match=lambda a: _arg_name(a, 0) == "references"),
+    "manifest write": dict(fname="replace", parent=".ai-rules-generated", decoy_tmp=[".manifest.json"],
+                           match=lambda a: _arg_name(a, 1) == "manifest.json"),
+    "config write": dict(fname="replace", parent="conf", init=True, decoy_tmp=[".ai-rules.yaml"],
+                         match=lambda a: _arg_name(a, 1) == "ai-rules.yaml"),
+    "journal unlink": dict(fname="unlink", parent=".ai-rules-generated",
+                           match=lambda a: _arg_name(a, 0) == ".apply-journal.json"),
+    # rollback
+    "rollback restore replace": dict(fname="replace", parent=".github", nth=2, fail="last", user_copilot=True,
+                                     decoy_tmp=[".copilot-instructions.md"], restore_tmp=True,
+                                     match=lambda a: _arg_name(a, 1) == "copilot-instructions.md"),
+    "rollback staging unlink": dict(fname="unlink", parent=".ai-rules-generated", fail="0", fixed_token=True,
+                                    match=lambda a: _arg_name(a, 0).startswith(".routes.json.")),
+    "rollback journal unlink": dict(fname="unlink", parent=".ai-rules-generated", fail="0",
+                                    match=lambda a: _arg_name(a, 0) == ".apply-journal.json"),
+    "rollback directory removal": dict(fname="rmdir", parent=".ai-rules-generated", fail="0",
+                                       match=lambda a: _arg_name(a, 0) == "rules"),
+    # recover
+    "recover staging unlink": dict(fname="unlink", parent=".ai-rules-generated", crash=True, match=None),
+    "recover journal unlink": dict(fname="unlink", parent=".ai-rules-generated", crash=True,
+                                   match=lambda a: _arg_name(a, 0) == ".apply-journal.json"),
+}
+DECOYS = {
+    ".apply-journal.json": b"decoy journal\n", "routes.json": b"decoy routes\n",
+    "manifest.json": b"decoy manifest\n", "12-human-copyable-outputs.md": b"decoy rule\n",
+    "ai-rules.yaml": b"decoy config\n",
+}
+
+
+class DirectoryBinding(Base):
+    """I1: no mutation resolves its parent directory by path at the time of the system call."""
+
+    def make_outside(self, case):
+        outside = self.base / "outside"
+        outside.mkdir()
+        for name, data in DECOYS.items():
+            (outside / name).write_bytes(data)
+        for name in ("references", "rules"):
+            (outside / name).mkdir()
+        if case.get("fixed_token"):
+            (outside / (".routes.json.%s.ai-rules-tmp" % TOKEN)).write_bytes(b"decoy staging\n")
+        for base in case.get("decoy_tmp", []):  # a staged source that a path-based replace would pick up
+            suffix = "r" if case.get("restore_tmp") else ""
+            (outside / ("%s.%s.ai-rules-tmp%s" % (base, TOKEN, suffix))).write_bytes(b"decoy staging\n")
+        return outside
+
+    def run_case(self, label, case):
+        if case.get("init"):
+            (self.root / "conf").mkdir()
+        if case.get("user_copilot"):
+            self.put(".github/copilot-instructions.md", "# my copilot notes\n", 0o640)
+        if case.get("pre"):
+            self.applied("generate")
+        outside = self.make_outside(case)
+        env = dict(case.get("env", {}))
+        argv = ["init", "--yes", "--config", "conf/ai-rules.yaml"] if case.get("init") else \
+            ["generate"] + list(case.get("argv", []))
+        if case.get("fail") == "last":
+            ref = self.second_consumer("swap reference")
+            self.put(".github/copilot-instructions.md", "# my copilot notes\n", 0o640, root=ref)
+            out = self.gen("generate", root=ref)[1]
+            env["AI_RULES_FAIL_AFTER"] = str(total_writes(out) - 1)
+        elif case.get("fail") is not None:
+            env["AI_RULES_FAIL_AFTER"] = case["fail"]
+        if case.get("crash"):
+            self.gen("generate", env={"AI_RULES_FAIL_AFTER": "9", "AI_RULES_SKIP_ROLLBACK": "1"})
+            leftovers = sorted(p for p in E.file_view(self.root)
+                               if p.startswith(".ai-rules-generated/") and p.endswith(".ai-rules-tmp"))
+            self.assertTrue(leftovers, "the crashed run must leave a staging file to recover")
+            (outside / os.path.basename(leftovers[0])).write_bytes(b"decoy staging\n")
+            if case["match"] is None:
+                target = os.path.basename(leftovers[0])
+                case = dict(case, match=lambda a: _arg_name(a, 0) == target,
+                            parent=os.path.dirname(leftovers[0]))
+        before_outside = E.file_view(outside)
+        hook = SwapOnce(self.root, outside, self.base / "moved", case["parent"], case["fname"], case["match"],
+                        case.get("nth", 1))
+        patches = [mock.patch.object(os, case["fname"], hook.wrapper())]
+        if case.get("fixed_token") or case.get("decoy_tmp"):
+            patches.append(mock.patch.object(A.secrets, "token_hex", return_value=TOKEN))
+        for patch in patches:
+            patch.start()
+        try:
+            code, out, err = self.gen(*argv, env=env)
+        finally:
+            for patch in patches:
+                patch.stop()
+        if os.environ.get("AI_RULES_DEBUG_SWAP"):
+            print(label, code, out[-100:], err[-300:])
+        self.assertTrue(hook.swapped, "%s: the hook never fired (%d matches)" % (label, hook.seen))
+        self.assertEqual(E.file_view(outside), before_outside, "%s: something outside the consumer changed" % label)
+        self.assertIn(code, (0, 3), "%s: %s %s" % (label, out[-200:], err[-400:]))
+        self.assertNotIn("Traceback", err)
+
+    def test_a_parent_swapped_just_before_a_mutation_never_redirects_it(self):
+        for label, case in SWAP_CASES.items():
+            with self.subTest(label):
+                self.tmp.cleanup()
+                self.tmp = tempfile.TemporaryDirectory(prefix="ai-rules-own-")
+                self.base = Path(self.tmp.name)
+                self.root = E.make_consumer(self.base)
+                self.run_case(label, case)
+
+    def test_the_reviewers_journal_case(self):
+        outside = self.base / "outside"
+        outside.mkdir()
+        hook = SwapOnce(self.root, outside, self.base / "moved", ".ai-rules-generated", "open",
+                        SWAP_CASES["journal staging write"]["match"])
+        with mock.patch.object(os, "open", hook.wrapper()):
+            code, out, err = self.gen("generate")
+        self.assertTrue(hook.swapped)
+        self.assertFalse(os.path.lexists(str(outside / ".apply-journal.json")))
+        self.assertEqual(os.listdir(str(outside)), [])
+        self.assertNotIn("Traceback", err)
+
+    def test_an_ordinary_generate_still_passes_with_handles(self):
+        self.applied("generate")
+        self.read_only(["generate", "--check"], 0)
+        self.applied("generate", "--set", "skills=false")
+        self.no_staging_leftovers()
+
+
+    def test_the_marked_path_fallback_still_applies_and_rolls_back(self):
+        with mock.patch.object(A, "HAVE_DIR_FD", False):
+            self.applied("generate")
+            self.read_only(["generate", "--check"], 0)
+            self.applied("generate", "--set", "skills=false")
+            before = self.snap()
+            code, out, err = self.gen("generate", "--set", "skills=true", env={"AI_RULES_FAIL_AFTER": "3"})
+            self.assertEqual(code, 3, err)
+            self.assertIn("rolled back, nothing was changed", err)
+            self.assertSnapshotEqual(before)
+
+
+class CreatedByThisRun(Base):
+    """I2: a staging path is removed only if this run's exclusive create of that exact path succeeded."""
+
+    def collide(self, rel, make):
+        make(self.root / rel)
+        before = self.snap()
+        with mock.patch.object(A.secrets, "token_hex", return_value=TOKEN):
+            code, out, err = self.gen("generate")
+        self.assertEqual(code, 3, (out[-200:], err))
+        self.assertNotIn("Traceback", err)
+        self.assertIn(os.path.basename(rel), err, "the colliding path must be named")
+        self.assertIn("already exists", err)
+        self.assertSnapshotEqual(before)
+        return err
+
+    def test_user_bytes_at_the_journal_staging_name_survive(self):
+        name = ".ai-rules-generated/..apply-journal.json.%s.ai-rules-tmp" % TOKEN
+        self.collide(name, lambda p: (p.parent.mkdir(parents=True, exist_ok=True), p.write_bytes(b"user bytes\n"),
+                                      os.chmod(str(p), 0o640)))
+        self.assertEqual(self.read(name), b"user bytes\n")
+        self.assertEqual(self.mode(name), 0o640)
+
+    def test_user_bytes_at_a_content_staging_name_survive(self):
+        name = ".ai-rules-generated/.routes.json.%s.ai-rules-tmp" % TOKEN
+        self.collide(name, lambda p: (p.parent.mkdir(parents=True, exist_ok=True), p.write_bytes(b"user bytes\n")))
+        self.assertEqual(self.read(name), b"user bytes\n")
+
+    def test_a_user_symlink_at_a_link_staging_name_survives(self):
+        name = ".claude/skills/.prd-authoring.%s.ai-rules-tmp" % TOKEN
+
+        def make(p):
+            p.parent.mkdir(parents=True, exist_ok=True)
+            os.symlink("../../somewhere/else", str(p))
+
+        self.collide(name, make)
+        self.assertEqual(os.readlink(str(self.root / name)), "../../somewhere/else")
+
+    def test_a_genuine_interrupted_run_still_recovers_and_checks_clean(self):
+        for point in (0, 1, 7, 20, 45):
+            with self.subTest(fail_after=point):
+                root = E.make_consumer(self.base, "i2 genuine %d" % point)
+                crash = {"AI_RULES_FAIL_AFTER": str(point), "AI_RULES_SKIP_ROLLBACK": "1"}
+                self.assertEqual(self.gen("generate", env=crash, root=root)[0], 3)
+                self.applied("generate", root=root)
+                self.clean(root=root)
+                self.no_staging_leftovers(root)
+
+
+class RollbackTruth(Base):
+    """I3: rollback state is recorded before each mutation; the message matches the tree."""
+
+    def interrupt_after(self, fname, match, nth, exc=KeyboardInterrupt, argv=("generate",)):
+        real = _REAL_OS[fname]
+        state = {"seen": 0}
+
+        def call(*args, **kwargs):
+            result = real(*args, **kwargs)
+            if state["seen"] < nth and match(args):
+                state["seen"] += 1
+                if state["seen"] == nth:
+                    raise exc()
+            return result
+
+        before = self.snap()
+        raised = None
+        with mock.patch.object(os, fname, call):
+            try:
+                code, out, err = self.gen(*argv)
+            except SystemExit as stop:
+                raised, code, out, err = stop, None, "", ""
+        self.assertEqual(state["seen"], nth, "the interrupt point was never reached")
+        return before, code, out, err, raised
+
+    def assert_truthful(self, before, code, err, raised, label):
+        journal = (self.root / JOURNAL_REL).exists()
+        self.assertNotIn("Traceback", err, label)
+        if raised is None:
+            self.assertEqual(code, 3, (label, err))
+        if "nothing was changed" in err or (raised is not None and not journal):
+            self.assertFalse(journal, "%s: the message says nothing changed but a journal remains" % label)
+            self.assertSnapshotEqual(before, msg=label)
+            self.no_staging_leftovers()
+        else:
+            self.assertTrue(journal, "%s: no journal and the tree differs: %s" % (label, err))
+            self.assertIn(JOURNAL_REL, err, label)
+            self.applied("generate")
+            self.clean()
+            self.no_staging_leftovers()
+
+    def test_an_interrupt_right_after_a_content_replace_is_never_silently_lost(self):
+        ref = self.second_consumer()
+        counts = {"n": 0}
+        real = _REAL_OS["replace"]
+
+        def counting(*args, **kwargs):
+            if _arg_name(args, 1) not in (".apply-journal.json",):
+                counts["n"] += 1
+            return real(*args, **kwargs)
+
+        with mock.patch.object(os, "replace", counting):
+            self.gen("generate", root=ref)
+        total = counts["n"]
+        self.assertGreater(total, 40)
+
+        def content(args):
+            return _arg_name(args, 1) != ".apply-journal.json"
+
+        for exc in (KeyboardInterrupt, SystemExit):
+            for nth in (1, 2, total - 1, total):
+                with self.subTest(exc=exc.__name__, replace=nth):
+                    self.tmp.cleanup()
+                    self.tmp = tempfile.TemporaryDirectory(prefix="ai-rules-own-")
+                    self.base = Path(self.tmp.name)
+                    self.root = E.make_consumer(self.base)
+                    self.put("CLAUDE.md", "# Mine\n", 0o640)
+                    before, code, out, err, raised = self.interrupt_after("replace", content, nth, exc)
+                    self.assert_truthful(before, code, err, raised, "%s after replace %d" % (exc.__name__, nth))
+
+    def test_an_interrupt_right_after_an_unlink_of_a_deselected_output(self):
+        self.applied("generate")
+        before, code, out, err, raised = self.interrupt_after(
+            "unlink", lambda a: _arg_name(a, 0) == "12-human-copyable-outputs.md", 1,
+            argv=("generate", "--set", "rules.human-copyable-outputs=false"))
+        self.assert_truthful(before, code, err, raised, "unlink")
+
+    def test_an_interrupt_right_after_a_symlink_replace(self):
+        for nth in (1, 3):
+            with self.subTest(link=nth):
+                self.tmp.cleanup()
+                self.tmp = tempfile.TemporaryDirectory(prefix="ai-rules-own-")
+                self.base = Path(self.tmp.name)
+                self.root = E.make_consumer(self.base)
+                before, code, out, err, raised = self.interrupt_after(
+                    "replace", lambda a: _arg_name(a, 0).startswith(".prd-authoring.") or
+                    _arg_name(a, 0).startswith(".implementer-cloud.agent.md."), nth)
+                self.assert_truthful(before, code, err, raised, "symlink replace %d" % nth)
+
+    def test_the_message_never_claims_more_than_the_tree_shows(self):
+        self.put("CLAUDE.md", "# Mine\n", 0o640)
+        real = _REAL_OS["replace"]
+        state = {"n": 0}
+
+        def call(*args, **kwargs):
+            result = real(*args, **kwargs)
+            if _arg_name(args, 1) == "CLAUDE.md":
+                state["n"] += 1
+                if state["n"] == 1:
+                    Path(str(self.root / "CLAUDE.md")).write_bytes(b"edited meanwhile\n")
+                    raise KeyboardInterrupt
+            return result
+
+        with mock.patch.object(os, "replace", call):
+            code, out, err = self.gen("generate")
+        self.assertEqual(code, 3)
+        self.assertNotIn("nothing was changed", err)
+        self.assertIn("rollback was incomplete", err)
+        self.assertTrue((self.root / JOURNAL_REL).exists())
+        self.assertEqual(self.read("CLAUDE.md"), b"edited meanwhile\n")
+
+
+class StaticBoundary(unittest.TestCase):
+    """apply.py may mutate the consumer only inside the bound-directory classes."""
+
+    MUTATORS = {"open", "unlink", "remove", "rename", "replace", "symlink", "mkdir", "makedirs", "rmdir", "chmod",
+                "link", "truncate", "utime", "fchmod", "chown", "removedirs", "renames", "write", "mkfifo", "mknod"}
+    PATH_ONLY = {"write_text", "write_bytes", "touch", "symlink_to", "hardlink_to", "rename", "chmod", "unlink_path"}
+    ALLOWED = ("_Dir", "_Tree")
+    FORBIDDEN_IMPORTS = {"shutil", "pathlib", "tempfile", "subprocess"}
+
+    def tree(self):
+        import ast
+        return ast.parse(Path(A.__file__).read_text(encoding="utf-8"))
+
+    def calls(self):
+        import ast
+        found = []
+
+        def visit(node, scope):
+            if isinstance(node, (ast.ClassDef, ast.FunctionDef)):
+                scope = scope + [node.name]
+            if isinstance(node, ast.Call):
+                fn = node.func
+                if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id == "os" \
+                        and fn.attr in self.MUTATORS:
+                    found.append(("os." + fn.attr, scope, node.lineno))
+                if isinstance(fn, ast.Attribute) and fn.attr in self.PATH_ONLY:
+                    found.append(("." + fn.attr, scope, node.lineno))
+                if isinstance(fn, ast.Name) and fn.id == "open":
+                    mode = node.args[1] if len(node.args) > 1 else None
+                    text = mode.value if isinstance(mode, ast.Constant) else "?"
+                    if any(c in str(text) for c in "wax+?"):
+                        found.append(("open(write)", scope, node.lineno))
+            for child in ast.iter_child_nodes(node):
+                visit(child, scope)
+
+        visit(self.tree(), [])
+        return found
+
+    def test_every_mutation_goes_through_the_bound_directory_abstraction(self):
+        offenders = ["%s at apply.py:%d in %s" % (call, line, ".".join(scope) or "<module>")
+                     for call, scope, line in self.calls() if not scope or scope[0] not in self.ALLOWED]
+        self.assertEqual(offenders, [], "path-based mutation outside _Dir/_Tree")
+
+    def test_no_path_library_that_could_mutate_by_name_is_imported(self):
+        import ast
+        names = set()
+        for node in ast.walk(self.tree()):
+            if isinstance(node, ast.Import):
+                names.update(a.name.split(".")[0] for a in node.names)
+            if isinstance(node, ast.ImportFrom) and node.module:
+                names.add(node.module.split(".")[0])
+        self.assertEqual(names & self.FORBIDDEN_IMPORTS, set())
+
+    def test_the_abstraction_exists_and_uses_directory_handles(self):
+        inside = [c for c, scope, _ in self.calls() if scope and scope[0] in self.ALLOWED]
+        self.assertGreaterEqual(len(inside), 8, "the check would be vacuous")
+        self.assertTrue(A.HAVE_DIR_FD, "this platform must use directory handles")
+        self.assertIn("dir_fd=self.fd", Path(A.__file__).read_text(encoding="utf-8"))
 
 
 class BaselineCopies(Base):
