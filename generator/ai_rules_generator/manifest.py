@@ -47,6 +47,32 @@ _ALLOWED_KEYS = {
 }
 
 
+# The only block separators the planner can record (plan.py ``_block``). The text added before a block is the
+# destination's new-file prefix (the frontmatter template of cursor and windsurf, empty elsewhere) or the line ending
+# added after a frontmatter closer that lacks one; the text added after a block is the single newline that
+# separates it from the user's text. Anything else in a manifest was not written by this tool.
+_BLOCK_PREFIX_TEMPLATES = {
+    ".cursor/rules/ai-rules.mdc": "cursor",
+    ".windsurf/rules/ai-rules.md": "windsurf",
+}
+_LINE_ENDINGS = ("\n", "\r\n")
+_SEPARATOR_AFTER = ("\n",)
+
+
+def allowed_separators(path: str, package_root: Optional[Path] = None) -> Dict[str, frozenset]:
+    """The generator-owned values of ``separator_before`` and ``separator_after`` for the block at ``path``."""
+    before = set(_LINE_ENDINGS)
+    template = _BLOCK_PREFIX_TEMPLATES.get(path)
+    if template:
+        root = Path(package_root) if package_root is not None else Path(__file__).resolve().parents[2]
+        try:
+            before.add((root / "generator" / "templates" / "blocks" / ("%s.frontmatter.md" % template))
+                       .read_text(encoding="utf-8"))
+        except OSError:
+            pass  # without the template no prefix can be proven, so only the line endings are accepted
+    return {"separator_before": frozenset(before), "separator_after": frozenset(_SEPARATOR_AFTER)}
+
+
 def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -140,7 +166,7 @@ class Manifest:
         self.raw = raw
 
 
-def load_manifest(consumer_root: Path) -> Optional[Manifest]:
+def load_manifest(consumer_root: Path, package_root: Optional[Path] = None) -> Optional[Manifest]:
     """The recorded manifest, ``None`` when absent. Strict: anything odd is ``BlockedError``."""
     path = Path(consumer_root) / MANIFEST_REL
     try:
@@ -193,6 +219,9 @@ def load_manifest(consumer_root: Path) -> Optional[Manifest]:
         for key in ("separator_before", "separator_after"):  # optional: the bytes this tool added around a block
             if key in item and (not isinstance(item[key], str) or not item[key]):
                 raise bad("entry %r: %s must be a non-empty string when present" % (item_path, key))
+            if key in item and item[key] not in allowed_separators(item_path, package_root)[key]:
+                raise bad("entry %r: %s %r is not a separator this tool writes; it could cover your text"
+                          % (item_path, key, item[key]))
         if kind == "copy" and not allowed_destination(item["copy_of"]):
             raise bad("invalid manifest paths: entry %r has a bad copy_of" % item_path)
         entries[item_path] = item
