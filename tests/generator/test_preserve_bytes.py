@@ -263,7 +263,7 @@ class PreserveBytes(Base):
                 dest = self.host(platform)
                 self.put(dest, b"---\ndescription: mine\n---\n# user text\n", 0o640, root=root)
                 self.applied("generate", *self.select(platform), root=root)
-                self.tamper_in(root, dest, separator_before="# user text\n")
+                self.tamper_in(root, dest, separator_before="---\ndescription: mine\n---\n")  # the user's own text before the block
                 self.assertTrue(self.read(dest, root=root).startswith(b"---\ndescription: mine\n---\n"))
                 self.deselect(platform, root)
                 self.assertEqual(self.read(dest, root=root), b"---\ndescription: mine\n---\n# user text\n")
