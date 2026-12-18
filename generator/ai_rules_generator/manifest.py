@@ -66,8 +66,8 @@ def allowed_separators(path: str, package_root: Optional[Path] = None) -> Dict[s
     if template:
         root = Path(package_root) if package_root is not None else Path(__file__).resolve().parents[2]
         try:
-            before.add((root / "generator" / "templates" / "blocks" / ("%s.frontmatter.md" % template))
-                       .read_text(encoding="utf-8"))
+            frontmatter = root / "generator" / "templates" / "blocks" / ("%s.frontmatter.md" % template)
+            before.add(frontmatter.read_text(encoding="utf-8"))  # package-side read
         except OSError:
             pass  # without the template no prefix can be proven, so only the line endings are accepted
     return {"separator_before": frozenset(before), "separator_after": frozenset(_SEPARATOR_AFTER)}
