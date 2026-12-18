@@ -129,7 +129,7 @@
       "prohibited": "Do not create PRD files."
     },
     "artifact.workflow-file": {
-      "prohibited": "Do not create any other workflow artifact, such as plans, notes or checklists."
+      "prohibited": "Do not create any other workflow artifact of your own, such as plans, scratch notes or checklists. Files the request asks you to change are not workflow artifacts."
     },
     "load.role": {
       "prohibited": "Do not load role profiles."

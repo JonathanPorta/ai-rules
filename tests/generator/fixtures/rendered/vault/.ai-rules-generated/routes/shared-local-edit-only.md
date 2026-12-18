@@ -26,7 +26,7 @@ Edit the requested text in place and stop. The sync tool owns automatic commits 
 - Do not create task files.
 - Do not create or update session-state files.
 - Do not create PRD files.
-- Do not create any other workflow artifact, such as plans, notes or checklists.
+- Do not create any other workflow artifact of your own, such as plans, scratch notes or checklists. Files the request asks you to change are not workflow artifacts.
 - Do not stage changes.
 - Do not commit.
 - Do not create a branch.
@@ -58,6 +58,10 @@ Edit the requested text in place and stop. The sync tool owns automatic commits 
 - Re-read the edited region after writing and confirm it holds the requested change.
 - Report each changed file and the exact change.
 - State that nothing else was touched.
+
+## Credential work
+
+This route never covers credential work. Secret setup is human-run: initial setup, key issuance, grants and retries belong to the human operator. Rotation or revocation of an existing credential can be delegated only by explicit owner instruction for that operation, target and environment, and urgency alone confers no authority. If the request involves creating, provisioning, rotating, revoking or otherwise administering a secret, stop and say what is needed. Never ask for values or put them in instructions. Ordinary requested text edits are unaffected.
 
 ## When the request needs more than this route allows
 

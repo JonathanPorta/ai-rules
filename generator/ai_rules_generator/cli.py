@@ -176,6 +176,17 @@ def _build_parser(catalog: Catalog, streams: _Streams) -> _Parser:
 # ---------------------------------------------------------------------------
 
 
+def _same_selection(old: Any, new: Any) -> bool:
+    """True when two config objects select the same thing.
+
+    Key order and the order of list items (such as ``platforms``) are
+    serialization details, not selections.
+    """
+    def norm(obj: Any) -> Dict[str, Any]:
+        return {k: (sorted(v, key=repr) if isinstance(v, list) else v) for k, v in flatten(obj).items()}
+    return norm(old) == norm(new)
+
+
 def _unified(old: str, new: str, name: str, existed: bool) -> str:
     diff = difflib.unified_diff(
         old.splitlines(True), new.splitlines(True),
@@ -283,7 +294,8 @@ def _run(args: argparse.Namespace, catalog: Catalog, *, stdin: TextIO, stdout: T
     name = display_path(root, target)
 
     config_save: Optional[ConfigSave] = None
-    if existed and file_config is not None and file_config == new_obj:
+    if existed and file_config is not None and _same_selection(file_config, new_obj):
+        # Semantically unchanged: keep the file's own bytes and ordering.
         stdout.write("config %s is unchanged\n" % name)
     elif existed and old_text == content:
         stdout.write("config %s is unchanged\n" % name)

@@ -7,6 +7,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from ai_rules_generator import cli
 from ai_rules_generator.engine import ConfigSave
@@ -292,6 +293,33 @@ class UsageTests(Base):
         self.assertEqual(engine.calls, [])
 
 
+class ReadFailureTests(Base):
+    """An unreadable config is an I/O failure (3); bad content stays invalid input (2)."""
+
+    def test_unreadable_config_exits_3(self):
+        self.put("ai-rules.yaml", "version: 1\n")
+        before = S.snapshot(self.root)
+        with mock.patch.object(Path, "read_bytes", side_effect=PermissionError(13, "Permission denied")):
+            code, out, err, engine = self.run_cli(["generate", "--print-config"])
+        self.assertEqual(code, 3, err)
+        self.assertEqual(engine.calls, [])
+        self.assertEqual(S.snapshot(self.root), before)
+        self.assertIn("cannot read ai-rules.yaml", err)
+        self.assertIn("Permission denied", err)
+        self.assertNotIn("Traceback", err)
+
+    def test_malformed_readable_config_exits_2(self):
+        self.put("ai-rules.yaml", "version: [1\n")
+        self.assert_rejected(["generate", "--print-config"], "ai-rules.yaml", code=2)
+
+    def test_missing_explicit_config_exits_2(self):
+        self.assert_rejected(["generate", "--print-config", "--config", "nope.yaml"], "nope.yaml", code=2)
+
+    def test_valid_config_proceeds(self):
+        self.put("ai-rules.yaml", "version: 1\n")
+        self.assertEqual(self.print_config([])["config"]["version"], 1)
+
+
 class HelpTests(Base):
     def test_help_for_both_commands_lists_every_key_default_example_and_spelling(self):
         for command in ("generate", "init"):
@@ -394,6 +422,24 @@ class InitTests(Base):
         (call,) = engine.calls
         self.assertIsNone(call["config_save"])
         self.assertIn("unchanged", out)
+
+    def test_yes_accepts_either_ordering_of_an_unchanged_list(self):
+        # The order of list items is serialization, not selection.
+        for platforms in ("[cursor, claude]", "[claude, cursor]"):
+            with self.subTest(platforms=platforms):
+                text = "version: 1\nplatforms: %s\n" % platforms
+                path = self.put("ai-rules.yaml", text)
+                code, out, err, engine = self.run_cli(["init", "--yes"])
+                self.assertEqual(code, 0, err)
+                (call,) = engine.calls
+                self.assertIsNone(call["config_save"], "an unchanged selection must not rewrite the file")
+                self.assertEqual(call["resolved"].config["platforms"], ["claude", "cursor"])
+                self.assertEqual(path.read_text(encoding="utf-8"), text)
+                self.assertIn("unchanged", out)
+
+    def test_yes_still_blocks_a_real_change_to_a_list(self):
+        self.put("ai-rules.yaml", "version: 1\nplatforms: [cursor, claude]\n")
+        self.assert_rejected(["init", "--yes", "--set", 'platforms=["claude"]'], "rewrite", code=3)
 
     def test_yes_over_a_different_config_prints_the_diff_and_exits_3(self):
         self.put("ai-rules.yaml", "version: 1\nskills: false\n")

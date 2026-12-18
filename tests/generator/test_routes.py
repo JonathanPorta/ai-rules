@@ -182,6 +182,58 @@ class RouteTests(unittest.TestCase):
             self.assertIn("Do not write to the default branch.", t.text)
             self.assertIn("Do not merge a pull request.", t.text)
 
+    def test_remote_route_delivers_the_requested_notes_and_bars_workflow_artifacts(self):
+        # The vault request is "add this decision to the meeting notes": the
+        # notes are the content of the pull request, never a prohibited artifact.
+        text = entry_text(self.vault, G + "/routes/remote-github-pull-request.md")
+        self.assertIn("The files the request asks you to change, including notes, are the content of the "
+                      "pull request.", text)
+        self.assertIn("Add no task, session-state or planning files of your own.", text)
+        self.assertIn("Files the request asks you to change are not workflow artifacts.", text)
+        self.assertIn("Do not create task files.", text)
+        self.assertIn("Do not create or update session-state files.", text)
+        for forbidden in ("note files to the repository", "such as plans, notes or checklists"):
+            self.assertNotIn(forbidden, text)
+
+    # credential boundary on every route ---------------------------------------
+
+    def test_credential_boundary_precedes_route_selection_in_every_dispatcher(self):
+        for name, filemap in (("vault", self.vault), ("default", self.default),
+                              ("workflow-only", self.workflow_only)):
+            with self.subTest(config=name):
+                text = entry_text(filemap, G + "/AGENTS.md")
+                boundary = text.index("**Secret setup is human-run.**")
+                self.assertLess(boundary, text.index("## Choose the route"))
+                self.assertIn("follow [Rule 07](rules/07-command-surface.md#secret-management)", text)
+                self.assertIn("Only an explicit, scoped request can delegate rotation or revocation.", text)
+                self.assertIn("including the review route and any route that loads no rule files", text)
+                self.assertIn(G + "/rules/07-command-surface.md", filemap)
+                self.assertEqual(self.doc(filemap)["selection"]["credential_boundary"],
+                                 "rules/07-command-surface.md#secret-management")
+
+    def test_both_vault_routes_keep_secret_setup_with_the_human(self):
+        for route in ("shared-local-edit-only", "remote-github-pull-request"):
+            with self.subTest(route=route):
+                text = entry_text(self.vault, G + "/routes/%s.md" % route)
+                self.assertIn("Secret setup is human-run", text)
+                self.assertIn("Initial setup, key issuance, grants and retries belong to the human operator."
+                              if route != "shared-local-edit-only" else
+                              "initial setup, key issuance, grants and retries belong to the human operator.", text)
+                self.assertIn("can be delegated only by explicit owner instruction for that operation, "
+                              "target and environment", text)
+                self.assertIn("Never ask for values or put them in instructions.", text)
+        edit_only = entry_text(self.vault, G + "/routes/shared-local-edit-only.md")
+        # Still complete on its own, and ordinary text edits still work.
+        self.assertEqual(self.doc(self.vault)["routes"]["shared-local-edit-only"]["loaded_files"],
+                         ["routes/shared-local-edit-only.md"])
+        self.assertIn("Ordinary requested text edits are unaffected.", edit_only)
+        self.assertIn("Edit only the requested text, in the requested file or files, in place.", edit_only)
+        remote = entry_text(self.vault, G + "/routes/remote-github-pull-request.md")
+        self.assertIn("(../rules/07-command-surface.md#secret-management)", remote)
+        # The remote route does not pull in the whole command-surface rule.
+        self.assertNotIn("rules/07-command-surface.md",
+                         self.doc(self.vault)["routes"]["remote-github-pull-request"]["loaded_files"])
+
     # (d) remote runner with a clone and an existing PR ------------------------
 
     def test_runner_with_clone_updates_the_existing_pr_and_stays_draft(self):

@@ -411,6 +411,7 @@ def routes_document(catalog: Catalog, config: Dict[str, Any]) -> Dict[str, Any]:
             "apply_before": ["role", "adapter", "skill"],
             "git_permissions_enforced_by_instructions": False,
             "publication_authority": "rules/09-git-and-publication-boundaries.md",
+            "credential_boundary": "rules/07-command-surface.md#secret-management",
         },
         "contexts": dict(contexts),
         "routes": {route_id: route.to_json() for route_id, route in routes.items()},

@@ -10,11 +10,15 @@ Load only these files, in this order:
 
 Load no other rule, role or skill unless a platform limit requires it. They ask for files and steps that this route prohibits.
 
+## Credential work
+
+Secret setup is human-run on this route too. For credential work only, before planning, delegating or verifying, read the [secret management section of Rule 07](../rules/07-command-surface.md#secret-management) and follow it; read only that section. Initial setup, key issuance, grants and retries belong to the human operator. Rotation or revocation of an existing credential can be delegated only by explicit owner instruction for that operation, target and environment. A pull request, merge or deployment request does not authorize secret management. Never ask for values or put them in instructions. Work that touches no credential is unaffected.
+
 ## Delivery
 
 1. Scope the diff to the requested work. Leave unrelated content alone.
 2. Reuse the existing task branch and pull request when one exists for this task. Update it with the requested diff and never open a duplicate. Otherwise create a task branch and open one pull request.
-3. Put progress and evidence in the pull request description and comments. Commit no task, session, planning or note files to the repository.
+3. Put progress and evidence in the pull request description and comments. The files the request asks you to change, including notes, are the content of the pull request. Add no task, session-state or planning files of your own.
 4. Retain relevant validation and review. Run the repository's canonical checks and record the commands and their observable output in the pull request. Review requirements stay in force.
 5. Honor the draft restrictions of the adapter or runner. If it is draft-only, leave the pull request as a draft.
 {{conventions_step}}

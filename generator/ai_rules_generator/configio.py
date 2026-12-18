@@ -11,6 +11,7 @@ Public API::
     display_path(consumer_root, path) -> str
 
 Every function raises ``UsageError`` (exit 2) for bad input and never writes.
+A config that exists but cannot be read raises ``BlockedError`` (exit 3).
 Both YAML and JSON parse into the same JSON-compatible object: only dict,
 list, str, int, bool and None survive, floats and timestamps are rejected,
 and so are duplicate keys, anchors, aliases, merge keys, tags, multiple
@@ -25,7 +26,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
-from .errors import Diagnostic, UsageError
+from .errors import BlockedError, Diagnostic, UsageError
 
 CONFIG_NAMES = ("ai-rules.yaml", "ai-rules.yml", "ai-rules.json")
 DOTFILE_NAME = ".ai-rules"
@@ -273,8 +274,12 @@ def parse_config(path: Path, label: Optional[str] = None) -> dict:
     label = label or p.name
     try:
         raw = p.read_bytes()
-    except OSError as exc:
+    except (FileNotFoundError, IsADirectoryError, NotADirectoryError) as exc:
+        # The path itself is wrong: invalid input.
         raise UsageError("cannot read %s: %s" % (label, exc.strerror or exc))
+    except OSError as exc:
+        # The file is there but cannot be read: an I/O failure, not bad input.
+        raise BlockedError("cannot read %s: %s" % (label, exc.strerror or exc))
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:

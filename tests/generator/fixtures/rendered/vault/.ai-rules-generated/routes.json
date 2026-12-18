@@ -19,7 +19,8 @@
       "skill"
     ],
     "git_permissions_enforced_by_instructions": false,
-    "publication_authority": "rules/09-git-and-publication-boundaries.md"
+    "publication_authority": "rules/09-git-and-publication-boundaries.md",
+    "credential_boundary": "rules/07-command-surface.md#secret-management"
   },
   "contexts": {
     "review": {
