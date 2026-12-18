@@ -156,11 +156,13 @@ class QuickstartTest(DocsTestBase):
         self.assertEqual([p["path"] for p in pages["pages"]][:2], ["index.html", QUICKSTART])
 
     def test_the_overview_points_to_the_quick_start_before_any_command(self) -> None:
+        # Only the page body counts: the shared header navigation links to the quick start on every page.
         page = self.files["index.html"].decode("utf-8")
-        link = page.find('href="quickstart/index.html"')
+        body = page[page.index("<main"):page.index("</main>")]
+        link = body.find('href="quickstart/index.html"')
         self.assertNotEqual(link, -1)
-        self.assertLess(link, page.find("<pre"))
-        self.assertLess(link, page.find("<h2"))
+        self.assertLess(link, body.index("<pre"))
+        self.assertLess(link, body.index("<h2"))
 
     def test_the_quick_start_runs_its_commands_in_order_with_no_alternatives(self) -> None:
         blocks = [unwrap(b) for b in self.prose(QUICKSTART).pres]
