@@ -232,6 +232,51 @@ class PreserveBytes(Base):
             self.assertTrue(value in ("\n", "\r\n") or path in (".cursor/rules/ai-rules.mdc", ".windsurf/rules/ai-rules.md"),
                             (path, value))
 
+    def test_an_older_release_frontmatter_prefix_loads_and_is_never_taken_back(self):
+        """A prefix this release does not write is treated as not recorded: upgrade works, and it is left in the file."""
+        for platform, template in (("cursor", "cursor"), ("windsurf", "windsurf")):
+            with self.subTest(platform=platform):
+                root = E.make_consumer(self.base, "oldprefix-" + platform)
+                dest = self.host(platform)
+                self.applied("generate", *self.select(platform), root=root)
+                current = (E.ROOT / "generator" / "templates" / "blocks" / ("%s.frontmatter.md" % template)).read_text()
+                old = current.replace("Project AI development rules", "Project rules from an earlier release")
+                self.assertNotEqual(old, current)
+                self.tamper_in(root, dest, separator_before=old)
+                data = self.read(dest, root=root)
+                self.assertTrue(data.startswith(current.encode()))
+                self.put(dest, old.encode() + data[len(current.encode()):], 0o640, root=root)
+                code, out, err = self.gen("generate", "--check", *self.select(platform), root=root)
+                self.assertNotEqual(code, 3, out + err)
+                self.applied("generate", *self.select(platform), root=root)
+                self.clean(self.select(platform), root=root)
+                self.assertTrue(self.read(dest, root=root).startswith(old.encode()))
+                self.deselect(platform, root)
+                left = self.read(dest, root=root)
+                self.assertTrue(left.startswith(old.encode()), left)
+                self.assertIsNone(split(left))
+
+    def test_user_text_named_as_a_prefix_separator_is_not_taken_back(self):
+        for platform in ("cursor", "windsurf"):
+            with self.subTest(platform=platform):
+                root = E.make_consumer(self.base, "prefixtamper-" + platform)
+                dest = self.host(platform)
+                self.put(dest, b"---\ndescription: mine\n---\n# user text\n", 0o640, root=root)
+                self.applied("generate", *self.select(platform), root=root)
+                self.tamper_in(root, dest, separator_before="# user text\n")
+                self.assertTrue(self.read(dest, root=root).startswith(b"---\ndescription: mine\n---\n"))
+                self.deselect(platform, root)
+                self.assertEqual(self.read(dest, root=root), b"---\ndescription: mine\n---\n# user text\n")
+
+    def test_the_current_prefix_is_still_taken_back_for_a_file_the_generator_created(self):
+        for platform in ("cursor", "windsurf"):
+            with self.subTest(platform=platform):
+                root = E.make_consumer(self.base, "created-" + platform)
+                self.applied("generate", *self.select(platform), root=root)
+                self.assertTrue((root / self.host(platform)).exists())
+                self.deselect(platform, root)
+                self.assertFalse((root / self.host(platform)).exists())
+
     def test_the_loader_rejects_a_separator_it_cannot_have_written(self):
         self.applied("generate", *self.select("claude"))
         for key, bad in (("separator_after", "x"), ("separator_before", "\n\n"), ("separator_after", "\r\n"),

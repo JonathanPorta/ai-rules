@@ -50,7 +50,10 @@ _ALLOWED_KEYS = {
 # The only block separators the planner can record (plan.py ``_block``). The text added before a block is the
 # destination's new-file prefix (the frontmatter template of cursor and windsurf, empty elsewhere) or the line ending
 # added after a frontmatter closer that lacks one; the text added after a block is the single newline that
-# separates it from the user's text. Anything else in a manifest was not written by this tool.
+# separates it from the user's text. Bytes are only ever taken back when they equal something this release writes:
+# an unrecognised ``separator_after``, or ``separator_before`` on a destination without a prefix template, makes the
+# manifest invalid. An unrecognised ``separator_before`` on a prefix-template destination (cursor, windsurf) may be
+# the prefix an earlier release wrote, so it is dropped on load (treated as not recorded) and stays in the file.
 _BLOCK_PREFIX_TEMPLATES = {
     ".cursor/rules/ai-rules.mdc": "cursor",
     ".windsurf/rules/ai-rules.md": "windsurf",
@@ -69,7 +72,7 @@ def allowed_separators(path: str, package_root: Optional[Path] = None) -> Dict[s
             frontmatter = root / "generator" / "templates" / "blocks" / ("%s.frontmatter.md" % template)
             before.add(frontmatter.read_text(encoding="utf-8"))  # package-side read
         except OSError:
-            pass  # without the template no prefix can be proven, so only the line endings are accepted
+            pass  # without the template no prefix can be proven, so only the line endings are recognised
     return {"separator_before": frozenset(before), "separator_after": frozenset(_SEPARATOR_AFTER)}
 
 
@@ -220,7 +223,10 @@ def load_manifest(consumer_root: Path, package_root: Optional[Path] = None) -> O
             if key in item and (not isinstance(item[key], str) or not item[key]):
                 raise bad("entry %r: %s must be a non-empty string when present" % (item_path, key))
             if key in item and item[key] not in allowed_separators(item_path, package_root)[key]:
-                raise bad("entry %r: %s %r is not a separator this tool writes; it could cover your text"
+                if key == "separator_before" and item_path in _BLOCK_PREFIX_TEMPLATES:
+                    del item[key]  # possibly an earlier release's prefix: not recorded, so never taken back
+                    continue
+                raise bad("entry %r: %s %r is not a separator this tool writes (it could cover your text)"
                           % (item_path, key, item[key]))
         if kind == "copy" and not allowed_destination(item["copy_of"]):
             raise bad("invalid manifest paths: entry %r has a bad copy_of" % item_path)
