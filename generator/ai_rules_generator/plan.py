@@ -12,6 +12,7 @@ release, conflict.
 from __future__ import annotations
 
 import difflib
+import json
 import os
 import re
 import stat
@@ -21,6 +22,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from . import GENERATED_DIR
 from .filemap import BlockEntry, FileMap, begin_marker, end_marker, render_block_text
+from .markers import strip_markers
 from .manifest import (
     JOURNAL_REL,
     MANIFEST_REL,
@@ -34,6 +36,15 @@ from .manifest import (
 LEGACY_MARKER = "<!-- ai-rules-reference -->"
 LEGACY_NATIVE_TARGET = "../../.ai-rules/.github/agents/implementer-cloud.agent.md"
 LEGACY_AGENT_SOURCE = ".github/agents/implementer-cloud.agent.md"
+LEGACY_STUBS = {
+    "claude": ("CLAUDE.md", "templates/platform-stubs/claude.md"),
+    "cursor": (".cursor/rules/ai-rules.mdc", "templates/platform-stubs/cursor.mdc"),
+    "windsurf": (".windsurf/rules/ai-rules.md", "templates/platform-stubs/windsurf.md"),
+    "copilot": (".github/copilot-instructions.md", "templates/platform-stubs/copilot.md"),
+    "amp": ("AGENTS.md", "templates/platform-stubs/amp.md"),
+}
+LEGACY_SKILL_DIRS = {".claude/skills": ("claude", "claude"), ".windsurf/skills": ("windsurf", "windsurf"),
+                     ".github/skills": ("copilot", "copilot")}
 SKILL_DIR_RE = re.compile(r"^\.(?:claude|windsurf|github)/skills$")
 
 UNCHANGED = "unchanged"
@@ -72,8 +83,9 @@ def fingerprint(path: str) -> str:
         st = os.lstat(path)
     except FileNotFoundError:
         return "absent"
-    except (NotADirectoryError, OSError):
-        return "other"
+    except NotADirectoryError:
+        return "other"  # a parent is a file: nothing can exist here
+    # any other OSError (permission, I/O) means "cannot tell": it propagates and the run is blocked (exit 3)
     if stat.S_ISLNK(st.st_mode):
         return "link:" + os.readlink(path)
     if stat.S_ISREG(st.st_mode):
@@ -171,6 +183,7 @@ class Plan:
     actions: List[Action] = field(default_factory=list)
     entries: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     notes: List[str] = field(default_factory=list)
+    preconditions: List[Tuple[str, str, str]] = field(default_factory=list)  # (abs path, rel path, expected state)
 
     @property
     def conflicts(self) -> List[Action]:
@@ -239,8 +252,6 @@ def _parent_problem(root: str, rel: str) -> Optional[str]:
             st = os.lstat(current)
         except FileNotFoundError:
             return None
-        except OSError as exc:
-            return "cannot inspect parent directory %s (%s)" % (os.path.relpath(current, root), exc)
         if stat.S_ISLNK(st.st_mode):
             return "parent directory %s is a symlink" % os.path.relpath(current, root)
         if not stat.S_ISDIR(st.st_mode):
@@ -442,7 +453,7 @@ class _Builder:
                 self.add(Action(action="replace", reason="unrecorded copy equal to the generated file", **base))
             elif recorded:
                 self.add(Action(action="replace", reason="stale verified copy", **base))
-            elif data == self._legacy_agent():
+            elif data in self._legacy_agents():
                 self.add(Action(action="replace", reason="known unmodified legacy copy", **base))
             else:
                 self.conflict(path, "symlink", "a file with different content is at this link path; it is never "
@@ -451,11 +462,84 @@ class _Builder:
         self.conflict(path, "symlink", "a %s is at this link path; it is never deleted. Move it aside and "
                       "rerun" % ("regular file" if pre.startswith("file:") else "directory or special file"))
 
-    def _legacy_agent(self) -> Optional[bytes]:
+    def _legacy_agents(self) -> List[bytes]:
+        """The legacy profile as shipped before markers (current source, marker lines stripped) and as it is now."""
         try:
-            return _read(str(self.package_root / LEGACY_AGENT_SOURCE))
+            current = _read(str(self.package_root / LEGACY_AGENT_SOURCE))
         except OSError:
-            return None
+            return []
+        baseline = strip_markers(current.decode("utf-8", "surrogateescape")).encode("utf-8", "surrogateescape")
+        return [current] if baseline == current else [baseline, current]
+
+    # -- legacy entry points that are not selected --------------------------
+
+    def legacy_inventory(self, config: Dict[str, Any]) -> None:
+        """First adoption: a verified legacy stub or link that the config does not select must not stay active."""
+        platforms = list(config.get("platforms", []) or [])
+        for name, (dest, template) in LEGACY_STUBS.items():
+            if dest in self.desired:
+                continue
+            problem = None if allowed_destination(dest) else "x"
+            problem = problem or _parent_problem(self.root, dest)
+            abs_path = os.path.join(self.root, dest)
+            if problem or not fingerprint(abs_path).startswith("file:"):
+                continue
+            try:
+                legacy = _dec(_read(str(self.package_root / template)))
+            except OSError:
+                continue
+            text = _dec(_read(abs_path))
+            if LEGACY_MARKER not in text or _legacy_prefix_len(text, legacy) is None:
+                continue
+            stub_lines = legacy.rstrip("\n").count("\n") + 1
+            want = json.dumps(sorted(set(platforms) | {name}))
+            self.conflict(dest, "block",
+                          "%s is an unmodified legacy ai-rules stub for %s, which this config does not select. It "
+                          "would stay active and point at the legacy package, bypassing the new routing. Resolve it "
+                          "yourself, nothing was changed: either select the platform (config line `platforms: %s`, "
+                          "or run with --set 'platforms=%s'), or delete the stub lines 1-%d (from the %s line "
+                          "through the line `%s`) and keep your own text below them, then rerun generate"
+                          % (dest, name, want, want, stub_lines, LEGACY_MARKER,
+                             [l for l in legacy.rstrip("\n").split("\n") if l.strip()][-1]))
+        for dest, (platform, owner) in LEGACY_SKILL_DIRS.items():
+            base = os.path.join(self.root, dest)
+            if _parent_problem(self.root, dest + "/x") is not None or not os.path.isdir(base) \
+                    or os.path.islink(base):
+                continue
+            for name in sorted(os.listdir(base)):
+                path = dest + "/" + name
+                if path in self.desired or not allowed_destination(path):
+                    continue
+                abs_path = os.path.join(self.root, path)
+                if fingerprint(abs_path) != "link:../../.ai-rules/skills/" + name:
+                    continue
+                fixes = []
+                if owner not in platforms:
+                    want = json.dumps(sorted(set(platforms) | {owner}))
+                    fixes.append("select the platform (config line `platforms: %s`, or --set 'platforms=%s')"
+                                 % (want, want))
+                if not config.get("skills", True):
+                    fixes.append("turn skills on (config line `skills: true`, or --set skills=true)")
+                if not fixes:
+                    fixes.append("select the skill (see the skills setting in the settings reference)")
+                self.conflict(path, "symlink",
+                              "%s is a legacy skill link to ../../.ai-rules/skills/%s that this config does not "
+                              "select. It would stay active and bypass the new routing. Resolve it yourself, "
+                              "nothing was changed: either %s, or delete the link (rm %s) and rerun generate"
+                              % (path, name, " and ".join(fixes), path))
+        agent = LEGACY_AGENT_SOURCE
+        if agent not in self.desired and allowed_destination(agent) and _parent_problem(self.root, agent) is None:
+            pre = fingerprint(os.path.join(self.root, agent))
+            legacy_link = pre == "link:" + LEGACY_NATIVE_TARGET
+            legacy_copy = pre.startswith("file:") and _read(os.path.join(self.root, agent)) in self._legacy_agents()
+            if legacy_link or legacy_copy:
+                self.conflict(agent, "symlink",
+                              "%s is the legacy native agent %s that this config does not select. It would stay "
+                              "active and bypass the new routing. Resolve it yourself, nothing was changed: either "
+                              "select it (config lines `platforms` including copilot and `agents:` with "
+                              "`implementer-cloud: true`, or --set agents.implementer-cloud=true), or delete "
+                              "the %s (rm %s) and rerun generate"
+                              % (agent, "link" if legacy_link else "copy", "link" if legacy_link else "file", agent))
 
     # -- removals ----------------------------------------------------------
 
@@ -507,9 +591,14 @@ class _Builder:
                         "left untouched and dropped from the manifest", **base))
 
 
+def input_state(content: Optional[bytes]) -> str:
+    """The fingerprint form of a config input: its bytes as read, or ``None`` for 'did not exist'."""
+    return "absent" if content is None else "file:" + sha256_bytes(content)
+
+
 def build_plan(consumer_root: Path, desired: FileMap, old_manifest: Optional[Manifest], config_save: Any = None,
                *, package_root: Optional[Path] = None, config: Optional[Dict[str, Any]] = None,
-               force_copy: bool = False) -> Plan:
+               force_copy: bool = False, config_input: Any = None) -> Plan:
     root = str(consumer_root)
     package_root = Path(package_root) if package_root is not None else Path(".")
     builder = _Builder(root, desired, old_manifest, package_root, force_copy, config or {})
@@ -518,6 +607,8 @@ def build_plan(consumer_root: Path, desired: FileMap, old_manifest: Optional[Man
     for path in sorted(builder.old):
         if path not in desired:
             builder.removal(path, builder.old[path])
+    if old_manifest is None:
+        builder.legacy_inventory(config or {})
     plan = builder.plan
     # Entries of released (modified) removals are already absent from plan.entries.
     if config_save is not None:
@@ -552,6 +643,18 @@ def build_plan(consumer_root: Path, desired: FileMap, old_manifest: Optional[Man
         else:
             plan.actions.append(Action(path=rel, kind="config", action=CONFLICT,
                                        reason="the config path is not a regular file", abs=target, pre=pre))
+    if config_input is not None and config_save is None:  # a saved config carries its own preimage check
+        target = str(config_input.path)
+        expect = input_state(config_input.content)
+        rel = os.path.relpath(target, root)
+        plan.preconditions.append((target, rel, expect))
+        have = fingerprint(target)
+        if have != expect and not any(a.kind == "config" and a.action == CONFLICT for a in plan.actions):
+            plan.actions.append(Action(
+                path=rel, kind="config", action=CONFLICT, abs=target, pre=have,
+                reason="%s changed since it was read (another editor or process wrote it); generation would use "
+                       "a configuration that is no longer on disk and nothing was written. Review its current "
+                       "content, then rerun" % rel))
     manifest_abs = os.path.join(root, MANIFEST_REL)
     mpre = fingerprint(manifest_abs)
     mbytes = plan.manifest_bytes({p: "copy" for p, a in [(a.path, a) for a in plan.actions]

@@ -123,8 +123,11 @@ def file_view(root: Path, skip_git: bool = True) -> Dict[str, Tuple]:
             elif _stat.S_ISDIR(st.st_mode):
                 entries[rel] = ("dir", _stat.S_IMODE(st.st_mode))
             elif _stat.S_ISREG(st.st_mode):
-                with open(full, "rb") as handle:
-                    entries[rel] = ("file", _stat.S_IMODE(st.st_mode), handle.read())
+                try:
+                    with open(full, "rb") as handle:
+                        entries[rel] = ("file", _stat.S_IMODE(st.st_mode), handle.read())
+                except PermissionError:
+                    entries[rel] = ("unreadable", _stat.S_IMODE(st.st_mode))
             else:
                 entries[rel] = ("special", _stat.S_IMODE(st.st_mode))
     return entries

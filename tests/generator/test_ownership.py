@@ -24,6 +24,7 @@ from typing import Dict, List, Optional, Sequence
 from ai_rules_generator import apply as A
 from ai_rules_generator import cli
 from ai_rules_generator.engine import legacy_optional_selection
+from ai_rules_generator.markers import strip_markers
 from ai_rules_generator.manifest import JOURNAL_REL, MANIFEST_REL
 from tests.generator import engine_support as E
 from tests.generator import inputs_support as S
@@ -541,7 +542,7 @@ class Permissions(Base):
         self.put("CLAUDE.md", "# Mine\n", 0o000)
         for argv in (["generate"], ["generate", "--dry-run"], ["generate", "--check"]):
             code, out, err = self.gen(*argv)
-            self.assertIn(code, (1, 3), (argv, out, err))
+            self.assertEqual(code, 3, (argv, out, err))  # exit 1 is reserved for drift that could be compared
             self.assertIn("CLAUDE.md", err + out)
             self.assertNotIn("Traceback", err)
         self.assertEqual(self.mode("CLAUDE.md"), 0o000)
@@ -1327,6 +1328,385 @@ class OptionalRuleAdoption(Base):
         self.applied("generate", "--set", "rules.tdd-enforcement=true", package_root=self.pkg)
         other = self.second_consumer()
         self.applied("generate", "--set", "rules.tdd-enforcement=true", package_root=self.pkg, root=other)
+
+
+# ---------------------------------------------------------------------------
+# Second round: legacy entry points, fallback outcomes, escapes, races, baseline copies
+# ---------------------------------------------------------------------------
+
+LEGACY_AGENT_LINK = "../../.ai-rules/.github/agents/implementer-cloud.agent.md"
+
+
+class LegacyEntryPoints(Base):
+    """First adoption must not leave an unselected legacy stub or link active."""
+
+    def test_deselected_legacy_stub_blocks_adoption_with_both_resolutions(self):
+        for name in ("cursor", "windsurf"):
+            dest = PLATFORMS[name][0]
+            for label, suffix in (("bare", b""), ("suffix", USER_TAIL.encode())):
+                with self.subTest(platform=name, variant=label):
+                    root = E.make_consumer(self.base, "%s %s legacy" % (name, label))
+                    self.put(dest, stub_bytes(name) + suffix, 0o640, root=root)
+                    err = self.collision([dest], check_code=1, root=root)[2]
+                    for needle in ("legacy ai-rules stub", "nothing was changed", "--set 'platforms=",
+                                   "delete the stub lines 1-", LEGACY):
+                        self.assertIn(needle, err)
+                    self.assertIn('"%s"' % name, err)
+                    self.assertEqual(self.read(dest, root=root), stub_bytes(name) + suffix)
+                    # resolution 1: select it
+                    sel = platforms_arg("claude", "copilot", name)
+                    self.applied("generate", *sel, root=root)
+                    self.assertTrue(self.read(dest, root=root).endswith(suffix))
+                    self.assertIn(b"ai-rules:generated:begin", self.read(dest, root=root))
+                    # resolution 2 (fresh consumer): delete the stub lines yourself
+                    other = E.make_consumer(self.base, "%s %s legacy two" % (name, label))
+                    self.put(dest, stub_bytes(name) + suffix, 0o640, root=other)
+                    self.blocked(["generate"], [dest], root=other)
+                    self.put(dest, suffix or b"my own text\n", 0o640, root=other)
+                    self.applied("generate", root=other)
+                    self.assertEqual(self.read(dest, root=other), suffix or b"my own text\n")
+
+    def test_deselected_legacy_skill_links_block_adoption(self):
+        for parent, platform, fix in ((".windsurf/skills", "windsurf", "--set 'platforms="),
+                                      (".claude/skills", "claude", "--set skills=true")):
+            with self.subTest(parent=parent):
+                root = E.make_consumer(self.base, "skills %s" % platform)
+                link = parent + "/prd-authoring"
+                (root / parent).mkdir(parents=True)
+                os.symlink("../../.ai-rules/skills/prd-authoring", str(root / link))
+                argv = ["--set", "skills=false"] if platform == "claude" else []
+                err = self.collision([link], root=root, argv=argv)[2]
+                self.assertIn(fix, err)
+                self.assertIn("rm " + link, err)
+                self.assertIn("legacy skill link", err)
+                self.assertTrue(os.path.islink(str(root / link)))
+                os.unlink(str(root / link))  # resolution: delete the link yourself
+                self.applied("generate", *argv, root=root)
+                self.assertFalse(os.path.lexists(str(root / link)))
+        root = E.make_consumer(self.base, "skills select")
+        (root / ".windsurf/skills").mkdir(parents=True)
+        os.symlink("../../.ai-rules/skills/prd-authoring", str(root / ".windsurf/skills/prd-authoring"))
+        self.blocked(["generate"], [".windsurf/skills/prd-authoring"], root=root)
+        self.applied("generate", *platforms_arg("claude", "copilot", "windsurf"), root=root)  # resolution: select it
+        self.assertEqual(os.readlink(str(root / ".windsurf/skills/prd-authoring")),
+                         "../../.ai-rules-generated/skills/prd-authoring")
+
+    def test_deselected_legacy_agent_link_and_copies_block_adoption(self):
+        current = (E.ROOT / AGENT).read_bytes()
+        baseline = strip_markers(current.decode()).encode()
+        off = ["--set", "agents.implementer-cloud=false"]
+        for label in ("link", "current copy", "baseline copy"):
+            with self.subTest(label):
+                root = E.make_consumer(self.base, "agent %s" % label.split()[0] + label[-1])
+                (root / AGENT).parent.mkdir(parents=True)
+                if label == "link":
+                    os.symlink(LEGACY_AGENT_LINK, str(root / AGENT))
+                else:
+                    (root / AGENT).write_bytes(current if label == "current copy" else baseline)
+                err = self.collision([AGENT], root=root, argv=off)[2]
+                self.assertIn("legacy native agent", err)
+                self.assertIn("agents.implementer-cloud=true", err)
+                self.assertIn("rm " + AGENT, err)
+                if label == "link":
+                    self.applied("generate", root=root)  # resolution: select it (the default)
+                    self.assertEqual(os.readlink(str(root / AGENT)), "../../.ai-rules-generated/agents/implementer-cloud.agent.md")
+                else:
+                    os.unlink(str(root / AGENT))  # resolution: delete it yourself
+                    self.applied("generate", *off, root=root)
+                    self.assertFalse(os.path.lexists(str(root / AGENT)))
+
+    def test_user_files_at_unselected_legacy_paths_are_left_alone_silently(self):
+        mine = {
+            ".cursor/rules/ai-rules.mdc": b"my own cursor rule, no stub\n",
+            ".windsurf/rules/ai-rules.md": (stub_bytes("windsurf").decode().replace(LEGACY + "\n", LEGACY + "\nCUSTOM\n")).encode(),
+            ".windsurf/skills/prd-authoring": None,  # a link somewhere else
+            AGENT: b"my own agent profile\n",
+        }
+        for rel, data in mine.items():
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            if data is None:
+                os.symlink("../../somewhere/else", str(self.root / rel))
+            else:
+                (self.root / rel).write_bytes(data)
+                os.chmod(str(self.root / rel), 0o640)
+        before = E.file_view(self.root)
+        out, err, _ = self.applied("generate", "--set", "agents.implementer-cloud=false")
+        self.assertEqual(err, "")
+        after = E.file_view(self.root)
+        for rel in mine:
+            self.assertEqual(after[rel], before[rel], rel)
+
+    def test_only_the_first_adoption_inventories_legacy_paths(self):
+        self.applied("generate")
+        self.put(PLATFORMS["cursor"][0], stub_bytes("cursor"), 0o640)
+        self.applied("generate")  # a manifest exists: this is not an adoption, the file is simply not ours
+        self.read_only(["generate", "--check"], 0)
+
+
+class FallbackOutcomes(Base):
+    def test_a_repaired_link_that_falls_back_to_a_copy_is_recorded(self):
+        self.applied("generate")
+        self.assertEqual(self.manifest_kind(), "symlink")
+        os.unlink(str(self.root / AGENT))
+        self.applied("generate", env={"AI_RULES_FORCE_COPY_FALLBACK": "1"})
+        self.assertFalse((self.root / AGENT).is_symlink())
+        self.assertEqual(self.manifest_kind(), "copy")
+        self.read_only(["generate", "--check"], 0)
+        out, err, _ = self.applied("generate")
+        self.assertIn("created 0, updated 0, removed 0", out)
+        self.assertNotIn("released", out)
+        self.assertFalse((self.root / AGENT).is_symlink())
+
+    def test_a_real_symlink_failure_during_repair_is_recorded_too(self):
+        self.applied("generate")
+        os.unlink(str(self.root / AGENT))
+        real = os.symlink
+
+        def failing(src, dst, *a, **k):
+            if os.path.basename(dst).startswith(".implementer-cloud.agent.md."):
+                raise OSError(1, "Operation not permitted", dst)
+            return real(src, dst, *a, **k)
+
+        with mock.patch("os.symlink", failing):
+            self.applied("generate")
+        self.assertEqual(self.manifest_kind(), "copy")
+        self.read_only(["generate", "--check"], 0)
+        out, _, _ = self.applied("generate")
+        self.assertIn("created 0, updated 0, removed 0", out)
+
+    def manifest_kind(self):
+        return next(e["kind"] for e in self.manifest()["entries"] if e["path"] == AGENT)
+
+
+@unittest.skipIf(IS_ROOT, "root ignores permission bits")
+class UnreadableState(Base):
+    def test_unreadable_inputs_never_traceback_and_never_exit_one(self):
+        cases = {
+            "generated file": (".ai-rules-generated/AGENTS.md", "file"),
+            "manifest": (MANIFEST_REL, "file"),
+            "journal": (JOURNAL_REL, "file"),
+            "generated directory": (".ai-rules-generated/rules", "dir"),
+            "claude file": ("CLAUDE.md", "file"),
+            "link parent": (".claude", "dir"),
+        }
+        for label, (rel, kind) in cases.items():
+            with self.subTest(label):
+                root = E.make_consumer(self.base, "unreadable %s" % label.replace(" ", "-"))
+                self.assertEqual(self.gen("generate", root=root)[0], 0)
+                if rel == JOURNAL_REL:
+                    self.put(rel, "{}", root=root)
+                os.chmod(str(root / rel), 0o000)
+                try:
+                    before = self.snap(root)
+                    for argv in (["generate", "--check"], ["generate", "--dry-run"], ["generate"]):
+                        code, out, err = self.gen(*argv, root=root)
+                        if rel == JOURNAL_REL and argv[-1] == "--check":
+                            self.assertEqual(code, 1)  # the journal's presence is the drift; nothing to compare
+                            continue
+                        if rel == JOURNAL_REL and argv[-1] == "--dry-run":
+                            self.assertEqual(code, 0)
+                            continue
+                        self.assertEqual(code, 3, (argv, out[:200], err[:400]))
+                        self.assertNotIn("Traceback", err)
+                        self.assertTrue(err.strip(), "an unreadable path must be explained")
+                    self.assertSnapshotEqual(before, root)
+                finally:
+                    os.chmod(str(root / rel), 0o755 if kind == "dir" else 0o644)
+
+    def test_the_last_resort_handler_reports_an_oserror_as_exit_three(self):
+        from ai_rules_generator import engine
+
+        def boom(*a, **k):
+            raise PermissionError(13, "Permission denied", "/somewhere/secret")
+
+        with mock.patch.object(cli, "run_engine", boom):
+            code, out, err = self.gen("generate", "--check")
+        self.assertEqual(code, 3)
+        self.assertIn("/somewhere/secret", err)
+        self.assertNotIn("Traceback", err)
+        del engine
+
+
+class EscapesAndRaces(Base):
+    def crafted_outside(self, name="outside-gen"):
+        outside = self.base / name
+        outside.mkdir()
+        staging = outside / ".x.0123456789abcdef.ai-rules-tmp"
+        staging.write_bytes(b"outside staging-named file\n")
+        body = {"format": 1, "entries": [{
+            "path": "CLAUDE.md", "pre": "absent", "post": ["file:00"],
+            "staging": [".ai-rules-generated/.x.0123456789abcdef.ai-rules-tmp"]}]}
+        (outside / ".apply-journal.json").write_text(json.dumps(body))
+        return outside
+
+    def test_recovery_never_follows_a_symlinked_generated_directory(self):
+        outside = self.crafted_outside()
+        os.symlink(str(outside), str(self.root / ".ai-rules-generated"))
+        outside_before = E.file_view(outside)
+        for argv in (["generate", "--check"], ["generate", "--dry-run"], ["generate"]):
+            before = self.snap()
+            code, out, err = self.gen(*argv)
+            self.assertIn(code, (1, 3), (argv, out, err))
+            self.assertEqual(E.file_view(outside), outside_before, argv)
+            self.assertSnapshotEqual(before)
+        code, out, err = self.gen("generate")
+        self.assertEqual(code, 3)
+        self.assertIn("refuses to touch anything", err)
+        self.assertIn("Recovery:", err)
+
+    def test_recovery_refuses_a_journal_that_is_a_symlink_or_names_a_symlinked_path(self):
+        (self.root / ".ai-rules-generated").mkdir()
+        outside = self.crafted_outside("outside-two")
+        os.symlink(str(outside / ".apply-journal.json"), str(self.root / JOURNAL_REL))
+        outside_before = E.file_view(outside)
+        self.blocked(["generate"], ["refuses to touch anything"])
+        self.assertEqual(E.file_view(outside), outside_before)
+        os.unlink(str(self.root / JOURNAL_REL))
+        # a real journal whose entries run through a symlinked directory
+        os.symlink(str(outside), str(self.root / ".cursor"))
+        body = {"format": 1, "entries": [{"path": ".cursor/rules/ai-rules.mdc", "pre": "absent", "post": [],
+                                          "staging": [".cursor/.y.0123456789abcdef.ai-rules-tmp"]}]}
+        (outside / ".y.0123456789abcdef.ai-rules-tmp").write_text("keep\n")
+        outside_before = E.file_view(outside)
+        self.put(JOURNAL_REL, json.dumps(body))
+        self.blocked(["generate"], ["refuses to touch anything", ".cursor"])
+        self.assertEqual(E.file_view(outside), outside_before)
+
+    def test_a_parent_swapped_for_a_symlink_before_the_preflight_is_refused(self):
+        (self.root / ".ai-rules-generated").mkdir()
+        outside = self.base / "swap-outside"
+        outside.mkdir()
+        real = A._preflight
+
+        def preflight(root, ops):
+            os.rmdir(os.path.join(root, ".ai-rules-generated"))
+            os.symlink(str(outside), os.path.join(root, ".ai-rules-generated"))
+            real(root, ops)
+
+        with mock.patch.object(A, "_preflight", preflight):
+            code, out, err = self.gen("generate")
+        self.assertEqual(code, 3, (out, err))
+        self.assertIn("is a symlink", err)
+        self.assertEqual(os.listdir(str(outside)), [])
+        self.assertFalse((self.root / "CLAUDE.md").exists())
+
+    def test_a_parent_swapped_for_a_symlink_between_writes_aborts_and_rolls_back(self):
+        (self.root / ".claude/skills").mkdir(parents=True)
+        self.put("CLAUDE.md", "# Mine\n", 0o640)
+        outside = self.base / "swap-outside"
+        outside.mkdir()
+        moved = self.base / "moved-skills"
+        before = self.snap()
+        real = A._step
+        state = {"n": 0}
+
+        def step(run, op, data):
+            state["n"] += 1
+            if state["n"] == 2:  # after the first write, before the skill links
+                os.rename(str(self.root / ".claude/skills"), str(moved))
+                os.symlink(str(outside), str(self.root / ".claude/skills"))
+            return real(run, op, data)
+
+        with mock.patch.object(A, "_step", step):
+            code, out, err = self.gen("generate")
+        self.assertEqual(code, 3, (out, err))
+        self.assertIn("a directory changed while generate was running", err)
+        self.assertEqual(os.listdir(str(outside)), [], "wrote through the swapped parent")
+        self.assertEqual(os.listdir(str(moved)), [])
+        after = E.file_view(self.root)
+        for path, view in before["files"].items():
+            if not path.startswith(".claude/skills"):
+                self.assertEqual(after.get(path), view, path)
+        self.assertEqual(sorted(p for p in after if p not in before["files"]), [])
+
+    def test_a_parent_swapped_while_staging_never_writes_outside(self):
+        outside = self.base / "swap-outside"
+        outside.mkdir()
+        moved = self.base / "moved-generated"
+        real = A._write_bytes
+        state = {"n": 0}
+
+        def write(path, data, mode):
+            state["n"] += 1
+            if state["n"] == 6:
+                os.rename(str(self.root / ".ai-rules-generated"), str(moved))
+                os.symlink(str(outside), str(self.root / ".ai-rules-generated"))
+            return real(path, data, mode)
+
+        with mock.patch.object(A, "_write_bytes", write):
+            code, out, err = self.gen("generate")
+        self.assertEqual(code, 3, (out, err))
+        self.assertEqual(os.listdir(str(outside)), [], "wrote through the swapped parent")
+
+    # -- config preconditions -----------------------------------------------
+
+    def test_init_with_unchanged_answers_notices_a_config_edited_mid_session(self):
+        self.put("ai-rules.yaml", "version: 1\n", 0o640)
+        theirs = b"version: 1\n# edited by someone else\nrules:\n  tdd-enforcement: true\n"
+        lines = S.session_lines(S.WIZARD / "defaults.session") + ["y"]
+        stdin = _ScriptedStdin("\n".join(lines) + "\n", at=1, hook=lambda: self.put("ai-rules.yaml", theirs, 0o640))
+        self.assertIsNotNone(stdin.hook)
+        out, err = io.StringIO(), io.StringIO()
+        code = cli.main(["init"], stdin=stdin, stdout=out, stderr=err, cwd=self.root, package_root=E.ROOT, is_tty=True)
+        self.assertEqual(code, 3, (out.getvalue()[-300:], err.getvalue()))
+        self.assertIn("is unchanged", out.getvalue())
+        self.assertIn("ai-rules.yaml changed since it was read", err.getvalue())
+        self.assertEqual(self.read("ai-rules.yaml"), theirs)
+        self.assertFalse((self.root / ".ai-rules-generated").exists())
+
+    def test_generate_notices_a_config_changed_after_it_was_read(self):
+        self.put("ai-rules.yaml", "version: 1\n")
+        theirs = b"version: 1\nrules:\n  tdd-enforcement: true\n"
+        real = cli.parse_config
+
+        def parse(path, label):
+            result = real(path, label)
+            Path(path).write_bytes(theirs)
+            return result
+
+        before = self.snap()
+        with mock.patch.object(cli, "parse_config", parse):
+            code, out, err = self.gen("generate")
+        self.assertEqual(code, 3, (out, err))
+        self.assertIn("ai-rules.yaml changed since it was read", err)
+        after = self.snap()
+        self.assertEqual(sorted(after["files"]), sorted(before["files"]))
+        self.assertEqual(self.read("ai-rules.yaml"), theirs)
+
+    def test_generate_rechecks_the_config_right_before_writing(self):
+        self.put("ai-rules.yaml", "version: 1\n")
+        theirs = b"version: 1\nrules:\n  tdd-enforcement: true\n"
+        real = A._preflight
+
+        def preflight(root, ops):
+            real(root, ops)
+            Path(root, "ai-rules.yaml").write_bytes(theirs)
+
+        before = self.snap()
+        with mock.patch.object(A, "_preflight", preflight):
+            code, out, err = self.gen("generate")
+        self.assertEqual(code, 3, (out, err))
+        self.assertIn("ai-rules.yaml changed while generate was running", err)
+        self.assertIn("rolled back", err)
+        before["files"]["ai-rules.yaml"] = ("file", 0o644, theirs)
+        self.assertSnapshotEqual(before)
+
+
+class BaselineCopies(Base):
+    def test_an_untouched_baseline_era_agent_copy_is_adopted_and_a_customized_one_is_not(self):
+        current = (E.ROOT / AGENT).read_bytes()
+        baseline = strip_markers(current.decode()).encode()
+        self.assertNotEqual(baseline, current, "the test is only meaningful if the current source has markers")
+        self.put(AGENT, baseline, 0o644)
+        out = self.read_only(["generate", "--dry-run"], 0)[1]
+        self.assertIn("known unmodified legacy copy", out)
+        self.applied("generate")
+        self.assertTrue((self.root / AGENT).is_symlink())
+        other = self.second_consumer()
+        self.put(AGENT, baseline + b"\nlocal change\n", 0o640, root=other)
+        self.blocked(["generate"], [AGENT], root=other)
+        self.put(AGENT, baseline.replace(b"asynchronous", b"synchronous", 1), 0o640, root=other)
+        self.blocked(["generate"], [AGENT], root=other)
 
 
 if __name__ == "__main__":

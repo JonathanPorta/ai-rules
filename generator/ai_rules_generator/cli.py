@@ -24,7 +24,7 @@ from .configio import (
     DEFAULT_NEW_CONFIG, config_format, discover_config, display_path, find_consumer_root, parse_config,
     resolve_config_path,
 )
-from .engine import ConfigSave, run_engine
+from .engine import ConfigInput, ConfigSave, run_engine
 from .errors import EXIT_BLOCKED, EXIT_OK, EXIT_USAGE, BlockedError, GeneratorError, UsageError
 from .resolve import dump_config, flatten, minimal_config, parse_set_args, resolve
 from .wizard import Cancelled, run_wizard
@@ -237,8 +237,13 @@ def _run(args: argparse.Namespace, catalog: Catalog, *, stdin: TextIO, stdout: T
     file_config: Optional[Dict[str, Any]] = None
     label: Optional[str] = None
     old_text = ""
+    read_config: Optional[ConfigInput] = None
     if path is not None and path.is_file():
         label = display_path(root, path)
+        try:
+            read_config = ConfigInput(path=path, content=path.read_bytes())  # before parsing: a later change is seen
+        except OSError:
+            read_config = None  # parse_config reports the unreadable file with its own message
         file_config = parse_config(path, label)
         old_text = path.read_text(encoding="utf-8")
     cli_sets = parse_set_args(catalog, args.set)
@@ -250,7 +255,7 @@ def _run(args: argparse.Namespace, catalog: Catalog, *, stdin: TextIO, stdout: T
             return EXIT_OK
         mode = "check" if args.check else "dry-run" if args.dry_run else "apply"
         return run_engine(mode, catalog=catalog, resolved=base, consumer_root=root, package_root=package_root,
-                          stdout=stdout, stderr=stderr)
+                          stdout=stdout, stderr=stderr, config_input=read_config)
 
     # ---- init -----------------------------------------------------------
     interactive = not args.yes
@@ -311,7 +316,8 @@ def _run(args: argparse.Namespace, catalog: Catalog, *, stdin: TextIO, stdout: T
 
     def engine(mode: str) -> int:
         return run_engine(mode, catalog=catalog, resolved=final, consumer_root=root, package_root=package_root,
-                          config_save=config_save, stdout=stdout, stderr=stderr)
+                          config_save=config_save, stdout=stdout, stderr=stderr,
+                          config_input=ConfigInput(path=target, content=preimage))
 
     if args.dry_run:
         return engine("dry-run")
@@ -364,6 +370,11 @@ def main(argv: Optional[List[str]] = None, *, stdin: Optional[TextIO] = None, st
     except KeyboardInterrupt:
         err.write("cancelled; nothing was written\n")
         return EXIT_USAGE
+    except OSError as exc:  # last resort: an I/O problem is a blocked run (3), never a traceback or drift (1)
+        where = getattr(exc, "filename", None)
+        err.write("blocked: %s%s; nothing was changed by this step. Fix the permissions or move the path aside, "
+                  "then rerun\n" % (exc.strerror or exc, " (%s)" % where if where else ""))
+        return EXIT_BLOCKED
     except ImportError as exc:
         err.write("the generator environment is missing a dependency (%s); run: generator/run.sh --setup\n" % exc)
         return EXIT_BLOCKED

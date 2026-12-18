@@ -23,7 +23,7 @@ from typing import Any, Dict, List, Optional, TextIO, Tuple
 from . import GENERATED_DIR
 from .errors import BlockedError
 from .manifest import JOURNAL_REL, path_problem, sha256_bytes
-from .plan import UNCHANGED, Action, Plan, fingerprint
+from .plan import UNCHANGED, Action, Plan, _parent_problem, fingerprint
 
 TMP_SUFFIX = ".ai-rules-tmp"
 CREATE_KINDS = ("create",)
@@ -32,6 +32,10 @@ REMOVE_KINDS = ("remove",)
 
 class _Concurrent(Exception):
     pass
+
+
+class _ParentChanged(_Concurrent):
+    """A parent directory of a path this run writes became a symlink or stopped being a directory."""
 
 
 class _Injected(OSError):
@@ -74,6 +78,16 @@ def _post_states(op: Action, plan: Plan) -> List[str]:
     return ["file:" + sha256_bytes(op.new_bytes or b"")]
 
 
+def _guard(root: str, path: str) -> None:
+    """Refuse to touch ``path`` when a parent directory is a symlink or not a directory (never follows one)."""
+    rel = os.path.relpath(path, root).replace(os.sep, "/")
+    if rel.startswith("../") or rel == "..":  # a config saved outside the consumer: not governed by its layout
+        return
+    problem = _parent_problem(root, rel)
+    if problem:
+        raise _ParentChanged("%s (while writing %s)" % (problem, rel))
+
+
 def _rel(root: str, op: Action) -> Optional[str]:
     rel = os.path.relpath(op.abs, root).replace(os.sep, "/")
     return rel if path_problem(rel) is None else None
@@ -87,6 +101,19 @@ def recover(root: str, stderr: TextIO) -> None:
     journal = os.path.join(root, JOURNAL_REL)
     if not os.path.lexists(journal):
         return
+
+    def unsafe(why: str) -> BlockedError:
+        return BlockedError(
+            "an interrupted generate left %s but recovery refuses to touch anything: %s. Nothing was changed. "
+            "Recovery: replace the symlink or odd path with a real directory or file (or move it aside), keep or "
+            "discard the generated files by hand, delete %s, then rerun generate" % (JOURNAL_REL, why, JOURNAL_REL))
+
+    try:
+        _guard(root, journal)
+    except _ParentChanged as exc:
+        raise unsafe(str(exc))
+    if not stat.S_ISREG(os.lstat(journal).st_mode):
+        raise unsafe("the journal is not a regular file")
     try:
         with open(journal, "rb") as handle:
             data = json.loads(handle.read().decode("utf-8"))
@@ -98,6 +125,12 @@ def recover(root: str, stderr: TextIO) -> None:
         raise BlockedError(
             "an interrupted generate left %s but it cannot be read (%s). Recovery: inspect the generated files "
             "with git status and git diff, delete %s, then rerun generate" % (JOURNAL_REL, exc, JOURNAL_REL))
+    for item in entries:  # every path recovery could touch must sit below real directories
+        for name in [item["path"]] + [n for n in item.get("staging", []) if path_problem(n) is None]:
+            try:
+                _guard(root, os.path.join(root, name))
+            except _ParentChanged as exc:
+                raise unsafe(str(exc))
     unknown: List[str] = []
     for item in entries:
         path = os.path.join(root, item["path"])
@@ -149,12 +182,17 @@ class _Run:
             missing.append(parent)
             parent = os.path.dirname(parent)
         for directory in reversed(missing):
+            _guard(self.root, directory)
             os.mkdir(directory)
             self.created_dirs.append(directory)
 
 
 def _preflight(root: str, ops: List[Action]) -> None:
     for op in ops:
+        try:
+            _guard(root, op.abs)
+        except _ParentChanged as exc:
+            raise BlockedError("cannot write %s: %s; nothing was changed" % (op.path, exc))
         parent = os.path.dirname(op.abs)
         while parent and not os.path.lexists(parent):
             parent = os.path.dirname(parent)
@@ -176,6 +214,10 @@ def _backup(op: Action) -> Any:
 def _step(run: _Run, op: Action, new_bytes: Optional[bytes]) -> str:
     if run.fail_after is not None and run.done >= run.fail_after:
         raise _Injected("injected failure after %d writes (AI_RULES_FAIL_AFTER)" % run.fail_after)
+    _guard(run.root, op.abs)
+    for abs_path, rel, expect in run.plan.preconditions:
+        if fingerprint(abs_path) != expect:
+            raise _Concurrent(rel)
     if fingerprint(op.abs) != op.pre:
         raise _Concurrent(op.path)
     backup = _backup(op)
@@ -211,6 +253,7 @@ def _step(run: _Run, op: Action, new_bytes: Optional[bytes]) -> str:
 
 
 def _restore(op: Action, backup: Any, run: _Run) -> None:
+    _guard(run.root, op.abs)
     os.makedirs(os.path.dirname(op.abs), exist_ok=True)
     tmp = run.tmp(op.abs) + "r"
     if backup is None:
@@ -232,14 +275,16 @@ def _rollback(run: _Run, stderr: TextIO, journal: str) -> bool:
                 clean = False
             else:
                 _restore(op, backup, run)
-        except OSError as exc:
+        except (OSError, _Concurrent) as exc:
             stderr.write("could not restore %s: %s\n" % (op.path, exc))
             clean = False
     for tmp in run.tmps:
         try:
+            _guard(run.root, tmp)
             if os.path.lexists(tmp):
                 os.unlink(tmp)
-        except OSError:
+        except (OSError, _Concurrent) as exc:
+            stderr.write("could not remove staging file %s: %s\n" % (os.path.relpath(tmp, run.root), exc))
             clean = False
     if clean:
         try:
@@ -261,8 +306,9 @@ def _prune(root: str, deleted: List[Action]) -> None:
         directory = os.path.dirname(op.abs)
         while directory.startswith(base + os.sep):
             try:
+                _guard(root, directory)
                 os.rmdir(directory)
-            except OSError:
+            except (OSError, _Concurrent):
                 break
             directory = os.path.dirname(directory)
 
@@ -288,13 +334,20 @@ def execute(plan: Plan, root: str, stderr: TextIO) -> Dict[str, int]:
     counts = _counts(plan)
     ops = [a for a in plan.actions if a.writes and a.kind != "manifest"]
     manifest = next(a for a in plan.actions if a.kind == "manifest")
-    if not ops and not manifest.writes:
+    # The manifest records what actually happened (a link may fall back to a copy), so any link operation
+    # puts it in play even when the planned manifest is unchanged.
+    in_play = manifest.writes or any(o.is_link_op for o in ops)
+    if not ops and not in_play:
         return counts
-    all_ops = ops + ([manifest] if manifest.writes else [])
-    _preflight(root, all_ops)
+    all_ops = ops + ([manifest] if in_play else [])
+    _preflight(root, all_ops + [Action(path=JOURNAL_REL, kind="journal", action="create", reason="",
+                                       abs=os.path.join(root, JOURNAL_REL))])
     run = _Run(root, plan)
     journal = os.path.join(root, JOURNAL_REL)
     try:
+        for abs_path, rel, expect in plan.preconditions:
+            if fingerprint(abs_path) != expect:
+                raise _Concurrent(rel)
         run.ensure_parent(journal)
         for op in all_ops:
             run.ensure_parent(op.abs)
@@ -305,12 +358,14 @@ def execute(plan: Plan, root: str, stderr: TextIO) -> Dict[str, int]:
                 staging = [os.path.relpath(run.tmp(op.abs), root).replace(os.sep, "/")]
                 entries.append({"path": rel, "pre": op.pre, "post": _post_states(op, plan), "staging": staging})
         body = json.dumps({"format": 1, "entries": entries}, indent=2) + "\n"
+        _guard(root, journal)
         run.tmps.append(run.tmp(journal))
         _write_bytes(run.tmp(journal), body.encode("utf-8"), 0o644)
         os.replace(run.tmp(journal), journal)
         for op in ops:  # stage every new content before the first replacement
             if op.new_bytes is not None and not op.is_link_op and not op.delete:
                 tmp = run.tmp(op.abs)
+                _guard(root, tmp)
                 run.tmps.append(tmp)
                 _write_bytes(tmp, op.new_bytes, op.mode if op.mode is not None else 0o644)
         # Writes, then removals, then the config (init); the manifest is last.
@@ -320,10 +375,11 @@ def execute(plan: Plan, root: str, stderr: TextIO) -> Dict[str, int]:
             outcome = _step(run, op, op.new_bytes)
             if outcome == "copy":
                 run.outcomes[op.path] = "copy"
-        if manifest.writes:
+        if in_play:
             final = plan.manifest_bytes(run.outcomes)
-            manifest.new_bytes = final
-            _step(run, manifest, final)
+            if manifest.pre != "file:" + sha256_bytes(final):
+                manifest.new_bytes = final
+                _step(run, manifest, final)
         _prune(root, [o for o in ops if o.delete])
         if os.path.lexists(journal):
             os.unlink(journal)
@@ -336,7 +392,9 @@ def execute(plan: Plan, root: str, stderr: TextIO) -> Dict[str, int]:
             tail = "rolled back, nothing was changed" if clean else \
                 "rollback was incomplete; see the messages above and %s, then rerun generate" % JOURNAL_REL
             raise BlockedError("generate was interrupted (cancelled) while writing; %s" % tail)
-        if isinstance(exc, _Concurrent):
+        if isinstance(exc, _ParentChanged):
+            why = "a directory changed while generate was running: %s" % exc
+        elif isinstance(exc, _Concurrent):
             why = "%s changed while generate was running" % exc
         else:
             path = getattr(exc, "filename", None)

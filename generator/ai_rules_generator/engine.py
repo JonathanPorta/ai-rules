@@ -44,6 +44,14 @@ class ConfigSave:
     preimage: Optional[bytes] = field(default=None, compare=False)
 
 
+@dataclass(frozen=True)
+class ConfigInput:
+    """The config file this run read (``content`` None: it did not exist). Checked at plan time and before writes."""
+
+    path: Path
+    content: Optional[bytes]
+
+
 def repair_command(consumer_root: Path, package_root: Path) -> str:
     installed = (Path(consumer_root) / ".ai-rules").resolve()
     if Path(package_root).resolve() == installed:
@@ -142,7 +150,8 @@ def _conflict_lines(plan: Plan) -> str:
 
 
 def run_engine(mode: str, *, catalog: Any, resolved: Any, consumer_root: Path, package_root: Path,
-               config_save: Optional[ConfigSave] = None, stdout: TextIO, stderr: TextIO) -> int:
+               config_save: Optional[ConfigSave] = None, stdout: TextIO, stderr: TextIO,
+               config_input: Optional[ConfigInput] = None) -> int:
     root = str(consumer_root)
     desired = render(catalog, Path(package_root), resolved.config)
     old = load_manifest(Path(consumer_root))
@@ -159,7 +168,7 @@ def run_engine(mode: str, *, catalog: Any, resolved: Any, consumer_root: Path, p
     force_copy = os.environ.get("AI_RULES_FORCE_COPY_FALLBACK") == "1"
     try:
         plan = build_plan(Path(consumer_root), desired, old, config_save, package_root=Path(package_root),
-                          config=resolved.config, force_copy=force_copy)
+                          config=resolved.config, force_copy=force_copy, config_input=config_input)
     except OSError as exc:
         where = getattr(exc, "filename", None)
         raise BlockedError("cannot read %s: %s; nothing was changed. Fix its permissions or move it aside, "
