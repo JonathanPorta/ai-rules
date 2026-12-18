@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="stylesheet" href="{{root}}assets/site.css">
+<script src="{{root}}assets/search.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="site-header">
+<div class="wrap">
+<p class="brand"><a href="{{root}}index.html">ai-rules generator</a></p>
+<nav aria-label="Site">
+<ul>
+{{nav}}
+</ul>
+</nav>
+</div>
+</header>
+<main id="main" tabindex="-1">
+{{body}}
+</main>
+<footer>
+<div class="wrap">
+<p>Built from <code>generator/catalog.json</code> by <code>make docs</code>. Catalog version {{catalog_version}}, config schema version {{config_version}}. Source: <a href="https://github.com/JonathanPorta/ai-rules">github.com/JonathanPorta/ai-rules</a>. Schema: <a href="{{root}}schemas/ai-rules.v1.schema.json">ai-rules.v1.schema.json</a>.</p>
+</div>
+</footer>
+</body>
+</html>

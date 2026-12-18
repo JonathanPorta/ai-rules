@@ -1,0 +1,46 @@
+{
+  "pages": [
+    {
+      "path": "index.html",
+      "nav": "Overview",
+      "title": "ai-rules settings reference",
+      "description": "What the ai-rules generator does, how to start, and where every setting is documented."
+    },
+    {
+      "path": "settings/index.html",
+      "nav": "Settings",
+      "title": "Settings reference",
+      "description": "Every ai-rules.yaml setting with its key, command-line form, values, default, dependencies, effect and generated output."
+    },
+    {
+      "path": "defaults/index.html",
+      "nav": "Defaults",
+      "title": "Expanded defaults and default instructions",
+      "description": "The configuration that a file containing only version 1 selects, and the instructions it generates."
+    },
+    {
+      "path": "vault/index.html",
+      "nav": "Vault example",
+      "title": "Vault example and comparison with the defaults",
+      "description": "A checked-in config for a shared notes checkout, compared with the default output."
+    },
+    {
+      "path": "invariants/index.html",
+      "nav": "Invariants",
+      "title": "Core invariants",
+      "description": "Rules that no setting can switch off, and the reason each one stays."
+    },
+    {
+      "path": "troubleshooting/index.html",
+      "nav": "Troubleshooting",
+      "title": "Troubleshooting",
+      "description": "Exit codes, sample diagnostics, drift and missing runtime recovery."
+    },
+    {
+      "path": "upgrade/index.html",
+      "nav": "Upgrade",
+      "title": "Upgrade path",
+      "description": "Moving from setup.sh to the generator and updating the rules package safely."
+    }
+  ]
+}

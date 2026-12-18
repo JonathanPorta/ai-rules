@@ -1,0 +1,38 @@
+<h1>Expanded defaults and default instructions</h1>
+<div class="measure">
+<p>A config file containing only <code>version: 1</code> selects the configuration below. These are the values the generator uses when a key is omitted, written out in full. Both forms resolve to the same configuration.</p>
+</div>
+<div class="cols">
+<div>
+<p class="label">Expanded defaults, YAML</p>
+{{defaults_yaml}}
+</div>
+<div>
+<p class="label">Expanded defaults, JSON</p>
+{{defaults_json}}
+</div>
+</div>
+<p class="measure">Without a config file the same values apply with <code>--no-config</code>. Print the resolved values and where each came from with <code>generate --print-config</code>.</p>
+
+<h2>Which route runs in which context</h2>
+<div class="measure"><p>An agent picks a route from how it reaches the repository at task time, never from the platform name, the Git directory, the branch or the machine that generated the files. With the defaults every context uses the standard workflow, and review work uses the review route.</p></div>
+{{contexts_table}}
+
+<h2>Routes</h2>
+{{routes_table}}
+
+<h2>Generated files</h2>
+<p class="measure">{{file_summary}}</p>
+{{file_list}}
+
+<h2>Dispatcher: <code>.ai-rules-generated/AGENTS.md</code></h2>
+<p class="measure">The short entry point. An agent reads this first, picks a route and loads only that route's files.</p>
+{{dispatcher}}
+
+<h2>Standard route: <code>.ai-rules-generated/routes/standard.md</code></h2>
+<p class="measure">The existing authoring workflow, unchanged. The first lines of the route file:</p>
+{{standard_excerpt}}
+
+<h2>Root <code>AGENTS.md</code> block</h2>
+<p class="measure">The only text the generator adds outside <code>.ai-rules-generated/</code> for the shared root file. Text outside the markers is yours and is never touched.</p>
+{{root_block}}

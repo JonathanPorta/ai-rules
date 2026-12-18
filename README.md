@@ -121,6 +121,21 @@ project-specific additions.
 Stub bodies live in `templates/platform-stubs/`. To add a platform, edit
 `PLATFORMS_TABLE` in `setup.sh` and drop a matching template file there.
 
+## Configure the Rules with `ai-rules.yaml`
+
+Choose which rules, workflows, platforms and skills a repository gets with one
+small config file, `ai-rules.yaml` (or `.json`). A file containing only
+`version: 1` selects the defaults. Run `.ai-rules/install.sh init` to choose
+settings with prompts, or `.ai-rules/install.sh generate` to render from an
+existing file. No setting grants publication rights or suppresses a safety or
+review requirement.
+
+- Settings reference: <https://jonathanporta.github.io/ai-rules/>
+- JSON Schema for editors: <https://jonathanporta.github.io/ai-rules/schemas/ai-rules.v1.schema.json>
+
+Both links become live after the Pages workflow first deploys from `main`.
+Build the reference locally with `make docs`; it writes `_site/`.
+
 ## Role-Based Agents
 
 The `agents/` directory contains four complementary agent definitions that

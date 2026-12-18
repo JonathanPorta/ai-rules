@@ -1,0 +1,12 @@
+<h1>Settings reference</h1>
+<div class="measure">
+<p>{{setting_count}} entries: the file keys, every behavior setting and one switch for each selectable rule. Each entry has a stable anchor derived from its key, for example <code>workflows.shared-local</code> is <code>#workflows-shared-local</code>. Everything below is built from <code>generator/catalog.json</code> and the real renderer.</p>
+<p>Every example is complete: it parses with the strict config parser, validates against <a href="../schemas/ai-rules.v1.schema.json">the schema</a>, and the YAML, JSON and command-line forms resolve to the same configuration. Before and after output compares the default render with a render that changes only that key.</p>
+<div id="search-slot"></div>
+<noscript><p class="muted">Search needs JavaScript. All entries below are readable without it.</p></noscript>
+</div>
+<nav aria-label="Settings on this page">
+<h2>All settings</h2>
+{{toc}}
+</nav>
+{{groups}}

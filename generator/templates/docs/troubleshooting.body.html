@@ -1,0 +1,58 @@
+<h1>Troubleshooting</h1>
+<div class="measure">
+<h2>Exit codes</h2>
+<p>The new commands, <code>init</code> and <code>generate</code>, use these exit codes. The legacy <code>install.sh</code> and <code>setup.sh</code> commands keep their own.</p>
+</div>
+<table>
+<caption>Exit codes for init and generate</caption>
+<thead><tr><th scope="col">Code</th><th scope="col">Meaning</th><th scope="col">What to do</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>0</code></th><td>Success, or a clean <code>--check</code>.</td><td>Nothing.</td></tr>
+<tr><th scope="row"><code>1</code></th><td>Drift detected under <code>--check</code>. Nothing was changed.</td><td>Review the listed paths, then run <code>generate</code>.</td></tr>
+<tr><th scope="row"><code>2</code></th><td>Invalid input or usage: a bad value, an unknown or duplicate key, conflicting choices or contradictory flags. Raised before any write.</td><td>Fix the input named in the diagnostic.</td></tr>
+<tr><th scope="row"><code>3</code></th><td>Blocked write, unsafe overwrite, missing runtime or an I/O failure.</td><td>Follow the message; see the sections below.</td></tr>
+</tbody>
+</table>
+<div class="measure">
+<h2>Input diagnostics</h2>
+<p>Each diagnostic names the file or argument, the field path, the offending value, the allowed values and a fix. The text below was produced by running the real resolver when this site was built, and CI runs each command again and compares the exit code and the text.</p>
+
+<h3>An invalid value</h3>
+</div>
+{{diag_invalid}}
+<div class="measure"><h3>An unknown key</h3></div>
+{{diag_unknown}}
+<div class="measure"><h3>A duplicate key</h3></div>
+{{diag_duplicate}}
+<div class="measure"><h3>Conflicting choices</h3>
+<p>Dependencies are checked on the final selection, and the error names both keys.</p></div>
+{{diag_conflict}}
+<div class="measure"><h3>A duplicate key inside a config file</h3>
+<p>Config files are parsed strictly: duplicate keys, unknown keys at any depth, YAML aliases and tags are rejected rather than guessed at.</p></div>
+{{diag_file_duplicate}}
+{{diag_file_unknown}}
+<div class="measure">
+<h2>Drift and unsafe overwrite</h2>
+<p><strong>Drift</strong> means the files on disk differ from what the config would generate: someone edited a generated file, deleted one, or the package or config changed since the last run. <code>generate --check</code> lists the differences, gives a repair command and exits <code>1</code>. It never repairs.</p>
+<p>An <strong>unsafe overwrite</strong> is different. The generator refuses to replace content you edited inside a managed region, a destination that is not the expected type, or anything it does not own. The same changed region can report drift in check mode and refuse replacement on apply.</p>
+<p>To recover from drift:</p>
+</div>
+{{recover_block}}
+<div class="measure">
+<p>To keep your own edits, move them outside the managed markers and run <code>generate</code> again. Managed regions in a shared file such as the root <code>AGENTS.md</code> are delimited by a pair of marker comments with the same <code>id</code>:</p>
+</div>
+{{markers_block}}
+<div class="measure">
+<p>Text outside the markers is preserved byte for byte. Text inside is regenerated, so an edit there is reported instead of overwritten. The generator never deletes a directory it does not own and never invokes the legacy <code>--force</code> behavior to resolve a collision.</p>
+
+<h2>Missing runtime</h2>
+<p><code>init</code> and <code>generate</code> need Python 3.9 or newer and an isolated environment with two pinned packages. They never install anything while generating. If either is missing, the command exits <code>3</code> and prints the exact recovery command. Create the environment once, with network access:</p>
+</div>
+{{setup_block}}
+<div class="measure">
+<p>Legacy <code>install.sh</code> and <code>setup.sh</code> commands do not need this environment. To use another interpreter, set <code>AI_RULES_PYTHON</code>.</p>
+
+<h2>Check the help text</h2>
+<p><code>generate --help</code> and <code>init --help</code> list every setting with its default and an example.</p>
+</div>
+{{help_block}}

@@ -502,11 +502,25 @@ class DevCheckTests(unittest.TestCase):
             self.assertEqual(res.returncode, 1)
             self.assertIn("rules/99-unregistered.md", res.stderr)
 
-    def test_docs_subcommand_is_a_reserved_stub(self):
-        res = _run_dev(ROOT, "docs", "--out", "_site")
-        self.assertEqual(res.returncode, 3)
-        self.assertIn("not implemented yet", res.stderr)
-        self.assertFalse((ROOT / "_site").exists())
+    def test_check_reports_a_missing_default_instead_of_crashing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            copy_package(root)
+            path = root / "generator" / "catalog.json"
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            next(s for s in raw["settings"] if s["key"] == "skills").pop("default")
+            path.write_text(json.dumps(raw, indent=2) + "\n", encoding="utf-8")
+            res = _run_dev(root, "check")
+            self.assertEqual(res.returncode, 1, res.stderr)
+            self.assertIn("setting skills: missing default", res.stderr)
+            self.assertNotIn("Traceback", res.stderr)
+
+    def test_docs_subcommand_checks_without_writing(self):
+        existed = (ROOT / "_site").exists()
+        res = _run_dev(ROOT, "docs", "--check")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("docs check: OK", res.stdout)
+        self.assertEqual((ROOT / "_site").exists(), existed)
 
 
 if __name__ == "__main__":

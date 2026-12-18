@@ -1,0 +1,47 @@
+<h1>Vault example and comparison with the defaults</h1>
+<div class="measure">
+<p>A notes vault is edited by a person and a sync tool at the same time, and also receives remote pull-request work. One checked-in config covers both: local agents edit the requested notes in place and stop, and remote GitHub agents deliver a pull request. It also turns off the design rules and the copyable-output rule to show optional omissions. The workflow settings alone protect the shared checkout.</p>
+</div>
+<h2>The config</h2>
+<p class="measure">The YAML, JSON and command-line forms are equivalent. Save one of the files as <code>ai-rules.yaml</code> (or <code>.json</code>) and run <code>generate --config</code>, or pass the settings directly.</p>
+<div class="cols">
+<div>
+<p class="label">ai-rules.yaml</p>
+{{vault_yaml}}
+</div>
+<div>
+<p class="label">ai-rules.json</p>
+{{vault_json}}
+</div>
+</div>
+<p class="label">Command line, alternatives</p>
+{{vault_cli}}
+
+<h2>Context to route</h2>
+<div class="cols">
+<div>
+<h3>Defaults</h3>
+{{default_contexts}}
+</div>
+<div>
+<h3>Vault</h3>
+{{vault_contexts}}
+</div>
+</div>
+
+<h2>File list differences</h2>
+<p class="measure">{{diff_summary}}</p>
+{{path_lists}}
+
+<h2>Vault dispatcher: <code>.ai-rules-generated/AGENTS.md</code></h2>
+{{vault_dispatcher}}
+
+<h2>Shared checkout route: <code>.ai-rules-generated/routes/shared-local-edit-only.md</code></h2>
+<p class="measure">This file is self-contained. It is the only file loaded for work in the shared checkout.</p>
+{{route_edit_only}}
+
+<h2>Remote route: <code>.ai-rules-generated/routes/remote-github-pull-request.md</code></h2>
+{{route_pull_request}}
+
+<h2>Dispatcher changes against the defaults</h2>
+{{dispatcher_diff}}

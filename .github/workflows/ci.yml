@@ -694,3 +694,6 @@ jobs:
 
       - name: Full test suite
         run: make test
+
+      - name: Build the settings reference
+        run: make docs

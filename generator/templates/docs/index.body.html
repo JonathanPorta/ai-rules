@@ -1,0 +1,42 @@
+<h1>ai-rules settings reference</h1>
+<div class="measure">
+<p>The generator writes a per-repository copy of the ai-rules instructions from one small config file. It renders offline from the local package, changes nothing but its own outputs, and keeps the same safety and review rules on every setting.</p>
+
+<h2>Start here</h2>
+<p>Run these from the root of the repository that should receive the rules. The installed script is <code>.ai-rules/install.sh</code>; use the absolute path to a standalone checkout's <code>install.sh</code> if the repository has no subtree.</p>
+<p>Choose settings with prompts, preview the diff, then save a minimal config and the generated files:</p>
+{{init_block}}
+<p>Or save a config file and generate from it. These two commands are alternatives:</p>
+{{generate_block}}
+<p>Check for drift without changing anything, then repair it:</p>
+{{check_block}}
+<p class="muted">CI resolves every command on this site with <code>--print-config</code> added, so no example writes files during the check.</p>
+
+<h2>The minimal file</h2>
+<p>A file containing only <code>version: 1</code> selects every default. The schema version is independent of the release tag of this repository.</p>
+<div class="cols">
+<div>
+<p class="label">ai-rules.yaml</p>
+{{minimal_yaml}}
+</div>
+<div>
+<p class="label">ai-rules.json</p>
+{{minimal_json}}
+</div>
+</div>
+<p>See <a href="defaults/index.html">the expanded defaults and the default instructions</a> for what this file selects.</p>
+
+<h2>Where to go next</h2>
+<ul>
+<li><a href="settings/index.html">Settings reference</a>: {{setting_count}} entries, one per key, with a stable anchor, command-line form, values, default, dependencies, effect, limits and before and after output.</li>
+<li><a href="defaults/index.html">Defaults</a>: the expanded default config and the default generated instructions.</li>
+<li><a href="vault/index.html">Vault example</a>: a shared notes checkout that edits in place locally and uses pull requests remotely, compared with the defaults.</li>
+<li><a href="invariants/index.html">Invariants</a>: the rules that stay selected, and why.</li>
+<li><a href="troubleshooting/index.html">Troubleshooting</a>: exit codes, diagnostics, drift and recovery.</li>
+<li><a href="upgrade/index.html">Upgrade</a>: from <code>setup.sh</code> to the generator, and updating the package.</li>
+<li>Schema for editors: <a href="schemas/ai-rules.v1.schema.json">schemas/ai-rules.v1.schema.json</a>. Its published address is <code>{{schema_id}}</code>. Add it as <code>$schema</code> for completion; the generator accepts that key and never fetches it.</li>
+</ul>
+
+<h2>What stays fixed</h2>
+<p>No setting grants publication rights or suppresses a safety or review requirement. Workflow settings choose which procedure runs; Rule 09 still decides what an agent may publish. The <a href="invariants/index.html">invariants page</a> lists each rule that cannot be switched off and the reason.</p>
+</div>

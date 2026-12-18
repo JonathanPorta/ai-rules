@@ -1,0 +1,34 @@
+<h1>Upgrade path</h1>
+<div class="measure">
+<h2>From <code>setup.sh</code> to the generator</h2>
+<p>A repository that wired the rules with <code>setup.sh</code> keeps working: the legacy commands are unchanged and the generator does not touch them. To move to a config file, run <code>init</code> from the repository root. It asks a few questions, shows a preview diff, then saves a minimal <code>ai-rules.yaml</code> and the generated files together.</p>
+</div>
+{{init_block}}
+<div class="measure">
+<ol>
+<li>Run <code>init --dry-run</code> first to see every path and diff without writing.</li>
+<li>Existing files are protected. The generator adopts an exact legacy stub, a verified legacy link or a known unmodified copy. If you customized a legacy file, it reports the precise manual migration instead of overwriting it.</li>
+<li>Your selections of optional rules are preserved or flagged before the active route is replaced.</li>
+<li>Commit the config and the generated files. They are reviewable in the consumer repository; never edit the upstream package to customize a consumer.</li>
+</ol>
+<p>Unattended installs never start prompting. <code>init --yes</code> uses defaults, existing values and explicit flags, and only creates a new config or reuses one unchanged.</p>
+
+<h2>Updating the rules package</h2>
+<p>Update the package the way you installed it (a subtree pull, a submodule update or a new copy), then compare and regenerate:</p>
+</div>
+{{update_block}}
+<div class="measure">
+<ol>
+<li><code>generate --check</code> lists what the new package would change and exits <code>1</code> when there is drift. It writes nothing.</li>
+<li><code>generate --dry-run</code> shows the unified diffs, including removals.</li>
+<li><code>generate</code> applies them. Only previously owned, unmodified outputs that are no longer selected are removed. Re-running it with the same inputs changes nothing.</li>
+</ol>
+
+<h2>Versions</h2>
+<ul>
+<li>The config <code>version</code> selects the schema and its defaults. It is independent of the release tag of this repository, and it changes only when the config format changes incompatibly.</li>
+<li>The release tag follows the package. A new tag can change generated text; it does not change what your config means.</li>
+<li>The legacy <code>install.sh</code> and <code>setup.sh</code> commands keep working and keep their exit codes.</li>
+</ul>
+<p>If something differs after an update, see <a href="../troubleshooting/index.html">troubleshooting</a>.</p>
+</div>

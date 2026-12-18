@@ -1,0 +1,65 @@
+# Settings reference on GitHub Pages.
+#
+# Pull requests build the site and upload the Pages artifact so it can be
+# reviewed; they never deploy. A push to main builds again from the tested tree
+# and deploys that artifact. Release version stamping lives in release.yml and
+# is independent of this workflow.
+#
+# One repository prerequisite, set by a person and never by this workflow:
+# Settings -> Pages -> Build and deployment -> Source must be "GitHub Actions".
+
+name: Pages
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+
+      - name: Create the generator environment
+        run: make setup
+
+      - name: Test the tree that will be published
+        run: make test
+
+      - name: Build the settings reference
+        run: make docs
+
+      - name: Check the built site
+        run: generator/run.sh --python -m ai_rules_generator.dev docs --check --out _site
+
+      - name: Upload the Pages artifact
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
