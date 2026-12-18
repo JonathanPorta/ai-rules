@@ -1,0 +1,155 @@
+"""Shared helpers for the rendering and routing tests (stdlib only)."""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import shutil
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = ROOT / "tests" / "generator" / "fixtures"
+RENDERED = FIXTURES / "rendered"
+GENERATED = ".ai-rules-generated"
+
+DESIGN_RULES = [
+    "design-principles",
+    "ux-brief-and-intent",
+    "information-architecture",
+    "user-journeys-and-state-inventory",
+    "trust-feedback-and-confirmation",
+    "visual-system-and-hierarchy",
+    "screen-review-and-critique",
+    "accessibility-and-legibility",
+    "design-memory-and-consistency",
+]
+ALL_PLATFORMS = ["claude", "copilot", "cursor", "windsurf", "amp"]
+
+# Package pieces `render` reads; a temporary copy needs exactly these.
+PACKAGE_PIECES = [
+    "AGENTS.md",
+    "rules",
+    "agents",
+    "skills",
+    "templates",
+    "scripts",
+    ".github/agents",
+    "generator/catalog.json",
+    "generator/templates",
+]
+
+
+def resolved_config(name: str) -> Dict[str, Any]:
+    with open(FIXTURES / "resolved" / (name + ".json"), encoding="utf-8") as handle:
+        return json.load(handle)["config"]
+
+
+def make_config(
+    base: str = "default",
+    rules_on: Iterable[str] = (),
+    rules_off: Iterable[str] = (),
+    design: Optional[bool] = None,
+    platforms: Optional[List[str]] = None,
+    skills: Optional[bool] = None,
+    cloud: Optional[bool] = None,
+    shared_local: Optional[str] = None,
+    remote_github: Optional[str] = None,
+) -> Dict[str, Any]:
+    """A normalized config as the resolver would produce it (every rule explicit)."""
+    config = copy.deepcopy(resolved_config(base))
+    if design is not None:
+        config["domains"]["design"] = design
+        for rule in DESIGN_RULES:
+            config["rules"][rule] = design
+    for rule in rules_on:
+        config["rules"][rule] = True
+    for rule in rules_off:
+        config["rules"][rule] = False
+    if platforms is not None:
+        config["platforms"] = list(platforms)
+        if cloud is None:
+            config["agents"]["implementer-cloud"] = "copilot" in platforms
+    if cloud is not None:
+        config["agents"]["implementer-cloud"] = cloud
+    if skills is not None:
+        config["skills"] = skills
+    if shared_local is not None:
+        config["workflows"]["shared-local"] = shared_local
+    if remote_github is not None:
+        config["workflows"]["remote-github"] = remote_github
+    return config
+
+
+def copy_package(dest: Path) -> Path:
+    """A private copy of the package pieces `render` reads."""
+    for piece in PACKAGE_PIECES:
+        source = ROOT / piece
+        target = dest / piece
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if source.is_dir():
+            shutil.copytree(
+                str(source), str(target), symlinks=True,
+                ignore=shutil.ignore_patterns("__pycache__", ".DS_Store"),
+            )
+        else:
+            shutil.copy2(str(source), str(target))
+    return dest
+
+
+def snapshot(filemap: Dict[str, Any]) -> Dict[str, bytes]:
+    """Flatten a file map into fixture-file name -> bytes."""
+    from ai_rules_generator.filemap import render_block_text
+
+    flat: Dict[str, bytes] = {}
+    for path, entry in filemap.items():
+        if entry.kind == "file":
+            flat[path] = entry.content
+        elif entry.kind == "block":
+            flat[path + ".block"] = render_block_text(entry).encode("utf-8")
+            if entry.new_file_prefix:
+                flat[path + ".prefix"] = entry.new_file_prefix.encode("utf-8")
+        elif entry.kind == "symlink":
+            text = "target: %s\n" % entry.target
+            if entry.fallback_copy_of:
+                text += "fallback-copy-of: %s\n" % entry.fallback_copy_of
+            flat[path + ".symlink"] = text.encode("utf-8")
+        else:  # pragma: no cover
+            raise AssertionError("unknown entry kind %r" % entry.kind)
+    return flat
+
+
+def read_fixture_tree(directory: Path) -> Dict[str, bytes]:
+    flat: Dict[str, bytes] = {}
+    for dirpath, dirnames, filenames in os.walk(str(directory)):
+        dirnames.sort()
+        for name in sorted(filenames):
+            full = os.path.join(dirpath, name)
+            rel = os.path.relpath(full, str(directory)).replace(os.sep, "/")
+            with open(full, "rb") as handle:
+                flat[rel] = handle.read()
+    return flat
+
+
+def write_fixture_tree(flat: Dict[str, bytes], directory: Path) -> None:
+    if directory.exists():
+        shutil.rmtree(str(directory))
+    for rel, data in flat.items():
+        target = directory / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(str(target), "wb") as handle:
+            handle.write(data)
+
+
+def all_text(filemap: Dict[str, Any]) -> str:
+    """Every generated byte of text, files and blocks, for absence checks."""
+    from ai_rules_generator.filemap import render_block_text
+
+    parts: List[str] = []
+    for path, entry in filemap.items():
+        if entry.kind == "file":
+            parts.append(entry.content.decode("utf-8"))
+        elif entry.kind == "block":
+            parts.append(entry.new_file_prefix + render_block_text(entry))
+    return "\n".join(parts)

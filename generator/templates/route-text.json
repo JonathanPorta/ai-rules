@@ -1,0 +1,171 @@
+{
+  "contexts": {
+    "review": "Reviewing a pull request or completed work, not authoring it",
+    "shared-local": "Local agent working in the active checkout shared with a person or a sync tool",
+    "remote-github": "Agent working remotely through GitHub or on behalf of a remote task, including a runner with its own clone",
+    "other": "Ordinary isolated local clone, or any other known context"
+  },
+  "actions": {
+    "read.relevant-context": {
+      "allowed": "Read only the context relevant to the request."
+    },
+    "edit.requested-text": {
+      "allowed": "Edit only the requested text, in the requested file or files, in place."
+    },
+    "edit.unrelated-content": {
+      "prohibited": "Do not touch unrelated content: no reformatting, reordering, renaming, link fixes or cleanup beyond the request."
+    },
+    "edit.scoped-diff": {
+      "allowed": "Make the smallest diff that delivers the requested work."
+    },
+    "edit.implementation": {
+      "prohibited": "Do not implement or edit the work under review."
+    },
+    "edit.shared-checkout": {
+      "prohibited": "Do not edit the shared checkout as a substitute for the pull request."
+    },
+    "report.in-response": {
+      "allowed": "Report the changed notes in your response, then stop."
+    },
+    "report.in-pr": {
+      "allowed": "Record progress, validation evidence and decisions in the pull request description and comments."
+    },
+    "ask.clarifying-question": {
+      "allowed": "Ask one targeted question when the request is unclear."
+    },
+    "ask.missing-authority": {
+      "allowed": "Ask for any missing publication authority, naming the blocked action and the authority needed."
+    },
+    "check.run-validation": {
+      "allowed": "Run the repository's canonical checks and record the observable results."
+    },
+    "git.read-only-inspect": {
+      "allowed": "Inspect the repository read-only (status, log, diff) when it helps; inspection must not change repository state."
+    },
+    "git.stage": {
+      "prohibited": "Do not stage changes."
+    },
+    "git.commit": {
+      "prohibited": "Do not commit."
+    },
+    "git.commit.task-branch": {
+      "allowed": "Commit the scoped change to the task branch."
+    },
+    "git.branch.create": {
+      "prohibited": "Do not create a branch."
+    },
+    "git.branch.switch": {
+      "prohibited": "Do not switch branches."
+    },
+    "git.checkout": {
+      "prohibited": "Do not run checkout."
+    },
+    "git.stash": {
+      "prohibited": "Do not stash."
+    },
+    "git.reset": {
+      "prohibited": "Do not reset."
+    },
+    "git.pull": {
+      "prohibited": "Do not pull."
+    },
+    "git.merge": {
+      "prohibited": "Do not merge."
+    },
+    "git.rebase": {
+      "prohibited": "Do not rebase."
+    },
+    "git.push": {
+      "prohibited": "Do not push."
+    },
+    "git.push.task-branch": {
+      "allowed": "Push the task branch."
+    },
+    "git.push.default-branch": {
+      "prohibited": "Do not push to the default branch."
+    },
+    "git.force-push": {
+      "prohibited": "Do not force-push."
+    },
+    "remote.branch.create": {
+      "allowed": "Create the task branch when none exists for this task."
+    },
+    "remote.pr.create": {
+      "allowed": "Open a pull request for the task branch only when none exists for this task.",
+      "prohibited": "Do not open a pull request."
+    },
+    "remote.pr.update": {
+      "allowed": "Update the existing task pull request with the requested diff and evidence.",
+      "prohibited": "Do not update a pull request."
+    },
+    "remote.pr.duplicate": {
+      "prohibited": "Do not open a duplicate pull request for work that already has one."
+    },
+    "remote.default-branch.write": {
+      "prohibited": "Do not write to the default branch."
+    },
+    "remote.merge": {
+      "prohibited": "Do not merge a pull request."
+    },
+    "remote.write-without-authority": {
+      "prohibited": "Do not make any remote change without the publication authority this route needs."
+    },
+    "pr.mark-ready": {
+      "prohibited": "Do not mark a pull request ready for review when the adapter or runner is draft-only."
+    },
+    "review.report-findings": {
+      "allowed": "Report findings, each citing the requirement it is judged against."
+    },
+    "review.submit": {
+      "prohibited": "Do not submit a review without direct authorization."
+    },
+    "artifact.task-file": {
+      "prohibited": "Do not create task files."
+    },
+    "artifact.session-state": {
+      "prohibited": "Do not create or update session-state files."
+    },
+    "artifact.prd": {
+      "prohibited": "Do not create PRD files."
+    },
+    "artifact.workflow-file": {
+      "prohibited": "Do not create any other workflow artifact, such as plans, notes or checklists."
+    },
+    "load.role": {
+      "prohibited": "Do not load role profiles."
+    },
+    "load.skill": {
+      "prohibited": "Do not load skills."
+    },
+    "load.standard-workflow": {
+      "prohibited": "Do not load the standard authoring workflow."
+    }
+  },
+  "evidence": {
+    "evidence.reread-edited-region": "Re-read the edited region after writing and confirm it holds the requested change.",
+    "evidence.report-file-and-change": "Report each changed file and the exact change.",
+    "evidence.nothing-else-touched": "State that nothing else was touched.",
+    "evidence.pr-scoped-diff": "The pull request contains only the requested edits.",
+    "evidence.pr-validation-output": "The pull request records the validation commands run and their observable output.",
+    "evidence.pr-progress-recorded": "Progress and decisions are recorded in the pull request, not in repository files.",
+    "evidence.authority-source-or-missing": "Name the publication authority relied on, or the authority that is missing.",
+    "evidence.validation-output": "Observable validation output for each acceptance criterion.",
+    "evidence.acceptance-mapping": "A mapping from each acceptance criterion to its evidence.",
+    "evidence.finding-cites-requirement": "Every finding cites the governing requirement.",
+    "evidence.independently-reproduced": "Evidence is reproduced independently rather than taken from the author's report."
+  },
+  "conditions": {
+    "rule-09-authorization": "only within the publication authority granted under Rule 09"
+  },
+  "preamble": {
+    "standard": "If the selected route is not `standard`, this {kind} does not apply: follow that route's file instead.",
+    "review": "If the selected route is not `review`, this {kind} does not apply: follow that route's file instead.",
+    "cloud": "If the selected route is not `standard`, this {kind} does not apply: follow that route's file instead.",
+    "cloud-pr": "If the selected route is not `standard`, this {kind} does not apply: follow that route's file instead. When the route is `remote-github` with `pull-request`, follow `.ai-rules-generated/routes/remote-github-pull-request.md` and keep this {kind}'s draft-only restrictions."
+  },
+  "loaded": {
+    "agents/reviewer.md": "the reviewer profile; follow its review-only entry route",
+    "rules/09-git-and-publication-boundaries.md": "publication and merge authority",
+    "rules/10-branch-pr-commit-conventions.md": "branch names, pull request titles and commit prefixes"
+  }
+}

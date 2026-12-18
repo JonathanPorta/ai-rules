@@ -1,0 +1,1 @@
+In this configuration the shared-checkout, remote and other contexts all use `routes/standard.md`, so ambiguity among them does not block. Ambiguity about whether you are reviewing or authoring still does.

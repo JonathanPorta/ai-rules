@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "entry": "AGENTS.md",
+  "selection": {
+    "by": "how the agent accesses the repository at task time",
+    "use": [
+      "explicit runner context",
+      "clear user instruction"
+    ],
+    "never_use": [
+      "platform name",
+      "git directory",
+      "branch",
+      "machine that generated the files"
+    ],
+    "apply_before": [
+      "role",
+      "adapter",
+      "skill"
+    ],
+    "git_permissions_enforced_by_instructions": false,
+    "publication_authority": "rules/09-git-and-publication-boundaries.md"
+  },
+  "contexts": {
+    "review": {
+      "route": "review"
+    },
+    "shared-local": {
+      "workflow": "edit-only",
+      "route": "shared-local-edit-only"
+    },
+    "remote-github": {
+      "workflow": "pull-request",
+      "route": "remote-github-pull-request"
+    },
+    "other": {
+      "route": "standard"
+    },
+    "ambiguous": {
+      "route": null,
+      "behavior": "inspect-only-ask-one-question",
+      "applies_when": "possible routes differ",
+      "proceeds_when_routes_identical": true,
+      "blocks": true
+    }
+  },
+  "routes": {
+    "review": {
+      "file": "routes/review.md",
+      "title": "Review",
+      "workflow": null,
+      "allowed": [
+        "read.relevant-context",
+        "git.read-only-inspect",
+        "check.run-validation",
+        "review.report-findings",
+        "ask.clarifying-question"
+      ],
+      "conditions": {},
+      "prohibited": [
+        "edit.implementation",
+        "git.stage",
+        "git.commit",
+        "git.push",
+        "remote.pr.create",
+        "remote.merge",
+        "review.submit",
+        "artifact.task-file",
+        "artifact.session-state",
+        "artifact.prd"
+      ],
+      "prohibited_conditions": {
+        "review.submit": "without-direct-authorization"
+      },
+      "required_evidence": [
+        "evidence.finding-cites-requirement",
+        "evidence.independently-reproduced"
+      ],
+      "loaded_files": [
+        "routes/review.md",
+        "agents/reviewer.md",
+        "rules/09-git-and-publication-boundaries.md",
+        "rules/10-branch-pr-commit-conventions.md"
+      ]
+    },
+    "shared-local-edit-only": {
+      "file": "routes/shared-local-edit-only.md",
+      "title": "Shared checkout, edit only",
+      "workflow": "edit-only",
+      "allowed": [
+        "read.relevant-context",
+        "edit.requested-text",
+        "git.read-only-inspect",
+        "report.in-response",
+        "ask.clarifying-question"
+      ],
+      "conditions": {},
+      "prohibited": [
+        "edit.unrelated-content",
+        "artifact.task-file",
+        "artifact.session-state",
+        "artifact.prd",
+        "artifact.workflow-file",
+        "git.stage",
+        "git.commit",
+        "git.branch.create",
+        "git.branch.switch",
+        "git.checkout",
+        "git.stash",
+        "git.reset",
+        "git.pull",
+        "git.merge",
+        "git.rebase",
+        "git.push",
+        "git.force-push",
+        "remote.pr.create",
+        "remote.pr.update",
+        "remote.default-branch.write",
+        "remote.merge",
+        "load.role",
+        "load.skill",
+        "load.standard-workflow"
+      ],
+      "prohibited_conditions": {},
+      "required_evidence": [
+        "evidence.reread-edited-region",
+        "evidence.report-file-and-change",
+        "evidence.nothing-else-touched"
+      ],
+      "loaded_files": [
+        "routes/shared-local-edit-only.md"
+      ]
+    },
+    "remote-github-pull-request": {
+      "file": "routes/remote-github-pull-request.md",
+      "title": "Remote GitHub, pull request",
+      "workflow": "pull-request",
+      "allowed": [
+        "read.relevant-context",
+        "git.read-only-inspect",
+        "edit.scoped-diff",
+        "check.run-validation",
+        "remote.branch.create",
+        "git.commit.task-branch",
+        "git.push.task-branch",
+        "remote.pr.create",
+        "remote.pr.update",
+        "report.in-pr",
+        "ask.missing-authority",
+        "ask.clarifying-question"
+      ],
+      "conditions": {
+        "git.commit.task-branch": "rule-09-authorization",
+        "git.push.task-branch": "rule-09-authorization",
+        "remote.branch.create": "rule-09-authorization",
+        "remote.pr.create": "rule-09-authorization",
+        "remote.pr.update": "rule-09-authorization"
+      },
+      "prohibited": [
+        "remote.default-branch.write",
+        "git.push.default-branch",
+        "remote.merge",
+        "git.force-push",
+        "remote.pr.duplicate",
+        "pr.mark-ready",
+        "edit.shared-checkout",
+        "remote.write-without-authority",
+        "artifact.task-file",
+        "artifact.session-state",
+        "artifact.prd",
+        "artifact.workflow-file"
+      ],
+      "prohibited_conditions": {
+        "pr.mark-ready": "draft-only-adapter"
+      },
+      "required_evidence": [
+        "evidence.pr-scoped-diff",
+        "evidence.pr-validation-output",
+        "evidence.pr-progress-recorded",
+        "evidence.authority-source-or-missing"
+      ],
+      "loaded_files": [
+        "routes/remote-github-pull-request.md",
+        "rules/09-git-and-publication-boundaries.md",
+        "rules/10-branch-pr-commit-conventions.md"
+      ]
+    },
+    "standard": {
+      "file": "routes/standard.md",
+      "title": "Standard authoring",
+      "workflow": "standard",
+      "allowed": [
+        "read.relevant-context",
+        "git.read-only-inspect",
+        "edit.implementation",
+        "check.run-validation",
+        "artifact.task-file",
+        "artifact.session-state",
+        "artifact.prd",
+        "git.stage",
+        "git.commit",
+        "git.branch.create",
+        "git.push",
+        "remote.pr.create",
+        "remote.merge",
+        "report.in-response",
+        "ask.clarifying-question"
+      ],
+      "conditions": {
+        "git.push": "rule-09-authorization",
+        "remote.merge": "rule-09-authorization",
+        "remote.pr.create": "rule-09-authorization"
+      },
+      "prohibited": [],
+      "prohibited_conditions": {},
+      "required_evidence": [
+        "evidence.validation-output",
+        "evidence.acceptance-mapping"
+      ],
+      "loaded_files": [
+        "routes/standard.md",
+        "rules/00-project-planning.md",
+        "rules/01-workflow-overview.md",
+        "rules/02-prd.md",
+        "rules/03-task-generation.md",
+        "rules/04-validation-first.md",
+        "rules/05-task-execution.md",
+        "rules/06-session-state.md",
+        "rules/07-command-surface.md",
+        "rules/09-git-and-publication-boundaries.md",
+        "rules/13-phase-gate-audits.md",
+        "rules/10-branch-pr-commit-conventions.md"
+      ],
+      "on_demand_files": []
+    }
+  }
+}

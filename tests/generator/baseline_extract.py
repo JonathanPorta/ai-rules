@@ -50,14 +50,42 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+_MARKER = re.compile(
+    r"<!--[ \t]*ai-rules:(?:when|end|region|endregion|line)(?:[ \t]+[a-z]+=\"[^\"\n]*\")*[ \t]*-->"
+)
+
+
+def strip_markers(text: str) -> str:
+    """Remove generator markers: the legacy-visible text of a canonical file.
+
+    Conditional markers (``<!-- ai-rules:when ... -->`` and friends) are
+    invisible to the legacy flow. A marker alone on its line is dropped with
+    its newline; an inline marker is removed in place. The baseline compares
+    legacy-visible text only, so fixtures captured from a revision without
+    markers stay byte-identical.
+    """
+    out: List[str] = []
+    for chunk in text.splitlines(True):
+        body = chunk.rstrip("\r\n")
+        if body.strip() and _MARKER.sub("", body).strip() == "":
+            continue
+        out.append(_MARKER.sub("", chunk))
+    return "".join(out)
+
+
 def read_text(path: str) -> str:
     with open(path, "rb") as handle:
-        return handle.read().decode("utf-8")
+        return strip_markers(handle.read().decode("utf-8"))
 
 
 def sha256_file(path: str) -> str:
     with open(path, "rb") as handle:
-        return sha256_bytes(handle.read())
+        data = handle.read()
+    try:
+        data = strip_markers(data.decode("utf-8")).encode("utf-8")
+    except UnicodeDecodeError:
+        pass
+    return sha256_bytes(data)
 
 
 def collapse(text: str) -> str:

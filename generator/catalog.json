@@ -852,6 +852,22 @@
         "group": "design"
       }
     ],
+    "scripts": [
+      {
+        "id": "script-tdd-check",
+        "sources": [
+          "scripts/tdd-check.sh"
+        ],
+        "help": "Optional helper script that rule 08 names for checking test-then-implementation commit order.",
+        "depends_on": {
+          "rules": [
+            "tdd-enforcement"
+          ],
+          "settings": {}
+        },
+        "group": "optional"
+      }
+    ],
     "platforms": [
       {
         "id": "platform-claude",

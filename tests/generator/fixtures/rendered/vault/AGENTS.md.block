@@ -1,0 +1,13 @@
+<!-- ai-rules:generated:begin id="root-agents" -->
+## AI Development Rules
+
+Before any task, read `.ai-rules-generated/AGENTS.md` and follow the route it selects. Choose the route by how you access this repository at task time, from explicit runner context or a clear user instruction. Do not guess from the platform name, a `.git` directory, the branch, or the machine that generated these files.
+
+- Reviewing a pull request or completed work, not authoring it: `.ai-rules-generated/routes/review.md`
+- Local agent working in the active checkout shared with a person or a sync tool: `.ai-rules-generated/routes/shared-local-edit-only.md`
+- Agent working remotely through GitHub or on behalf of a remote task, including a runner with its own clone: `.ai-rules-generated/routes/remote-github-pull-request.md`
+- Ordinary isolated local clone, or any other known context: `.ai-rules-generated/routes/standard.md`
+- Ambiguous or contradictory context with different possible routes: inspect only and ask one targeted question.
+
+Rule 09 still controls publication authority on every route. Generated instructions alone cannot enforce Git permissions.
+<!-- ai-rules:generated:end id="root-agents" -->

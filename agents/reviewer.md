@@ -40,9 +40,11 @@ holds this file, never under `.github/`.
   publication and merge authority, and the no-LLM-attribution check. A
   reviewer does not push, merge, release, or submit reviews without direct
   authorization under that rule.
+<!-- ai-rules:when key="rules.branch-pr-commit-conventions" -->
 - [Branch, PR, and Commit Conventions](../rules/10-branch-pr-commit-conventions.md),
   only when listed under `Optional Rules -> Enabled` in `AGENTS.md`: check
   branch names, PR title, and commit prefixes against it.
+<!-- ai-rules:end -->
 
 **Minimum inline essentials:**
 
@@ -66,13 +68,13 @@ holds this file, never under `.github/`.
 | Rule | Trigger | Where |
 |------|---------|-------|
 | 00 Project Planning | The change under review is a multi-feature project plan | [rules/00](../rules/00-project-planning.md) |
-| 02 PRD | The PR adds or changes a PRD or its acceptance criteria | [rules/02](../rules/02-prd.md); the `prd-authoring` skill wraps it where skills are installed, but it is an authoring workflow, so use it only as a pointer to the rule when reviewing |
+| 02 PRD | The PR adds or changes a PRD or its acceptance criteria | [rules/02](../rules/02-prd.md)<!-- ai-rules:when key="skills" -->; the `prd-authoring` skill wraps it where skills are installed, but it is an authoring workflow, so use it only as a pointer to the rule when reviewing<!-- ai-rules:end --> |
 | 03 Task Generation | The PR adds or changes a task list generated from a PRD | [rules/03](../rules/03-task-generation.md) |
-| 30-38 Design | The work under review includes user-facing UX, UI, flows, IA, screen specs, design systems, or design critique | `AGENTS.md` Domain Rule Sets, then [rules/design/](../rules/design/) |
+| 30-38 Design | The work under review includes user-facing UX, UI, flows, IA, screen specs, design systems, or design critique | `AGENTS.md` Domain Rule Sets, then [rules/design/](../rules/design/)<!-- ai-rules:line key="any-design" --> |
 | 06 Session State | You are yourself writing or resuming a session-state file | [rules/06](../rules/06-session-state.md) |
-| 12 Human-Copyable Outputs | Rule 12 is listed under `Optional Rules -> Enabled` in `AGENTS.md` and you are yourself producing paste-ready prose for the human | [rules/12](../rules/12-human-copyable-outputs.md) |
+| 12 Human-Copyable Outputs | Rule 12 is listed under `Optional Rules -> Enabled` in `AGENTS.md` and you are yourself producing paste-ready prose for the human | [rules/12](../rules/12-human-copyable-outputs.md)<!-- ai-rules:line key="rules.human-copyable-outputs" --> |
 | 13 Phase-Gate Audits | You are yourself verifying a task, feature or phase exit | [rules/13](../rules/13-phase-gate-audits.md) |
-| 01 Workflow Overview, 05 Task Execution, 08 TDD | You need the workflow definition, the full execution rules, or (if enabled) red-then-green evidence | [rules/01](../rules/01-workflow-overview.md), [rules/05](../rules/05-task-execution.md), [rules/08](../rules/08-tdd-enforcement.md) |
+| 01 Workflow Overview, 05 Task Execution<!-- ai-rules:when key="rules.tdd-enforcement" -->, 08 TDD<!-- ai-rules:end --> | You need the workflow <!-- ai-rules:region id="reviewer-workflow-trigger" -->definition, the full execution rules, or (if enabled) red-then-green evidence<!-- ai-rules:endregion --> | [rules/01](../rules/01-workflow-overview.md), [rules/05](../rules/05-task-execution.md)<!-- ai-rules:when key="rules.tdd-enforcement" -->, [rules/08](../rules/08-tdd-enforcement.md)<!-- ai-rules:end --> |
 
 ### Step 1: Load Context
 

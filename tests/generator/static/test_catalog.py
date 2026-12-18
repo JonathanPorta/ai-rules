@@ -448,7 +448,7 @@ def _run_dev(root: Path, *args: str):
 
 
 def copy_package(dest: Path) -> None:
-    for name in ("rules", "agents", "skills", "templates", "examples", ".github", "schemas", "generator"):
+    for name in ("rules", "agents", "skills", "templates", "scripts", "examples", ".github", "schemas", "generator"):
         src = ROOT / name
         if name == ".github":
             shutil.copytree(src / "agents", dest / ".github" / "agents", symlinks=True)
