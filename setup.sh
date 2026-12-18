@@ -396,6 +396,19 @@ validate_consumer_install_root() {
   return 0
 }
 
+# A repository that uses generated instructions must not be rewritten by the
+# legacy stubs: they would overwrite the generated wiring.
+guard_generated_consumer() {
+  if [[ -f "$PROJECT_ROOT/.ai-rules-generated/manifest.json" ]]; then
+    echo "Error: this repository uses generated instructions (.ai-rules-generated/manifest.json)." >&2
+    echo "       Legacy setup would overwrite them with stale legacy wiring, so it did not write anything." >&2
+    echo "       Regenerate with:      .ai-rules/install.sh generate" >&2
+    echo "       Strict drift check:   .ai-rules/install.sh generate --check" >&2
+    return 1
+  fi
+  return 0
+}
+
 CHECK=false
 DRY_RUN=false
 FORCE=false
@@ -431,11 +444,12 @@ if [[ "$CHECK" == true ]]; then
   if [[ "$FORCE" == true ]]; then
     echo "Note: --force has no effect with --check (read-only)." >&2
   fi
-  if run_check; then
-    exit 0
-  else
-    exit 1
+  _legacy_ok=0
+  run_check || _legacy_ok=1
+  if [[ -f "$PROJECT_ROOT/.ai-rules-generated/manifest.json" ]]; then
+    echo "Note: this legacy report is informational (generated instructions are in use); the strict check is: .ai-rules/install.sh generate --check"
   fi
+  exit "$_legacy_ok"
 fi
 
 if [[ -z "$PLATFORMS" ]]; then
@@ -450,6 +464,7 @@ if [[ "$PLATFORMS" == "all" ]]; then
 fi
 
 validate_consumer_install_root
+guard_generated_consumer || exit 1
 
 if [[ ! -f "$AGENTS_MD" ]]; then
   echo "Warning: $AGENTS_MD not found." >&2

@@ -338,11 +338,20 @@ class SeamTests(Base):
             got, _, _, _ = self.run_cli(["generate", "--check"], engine=S.EngineRecorder(code))
             self.assertEqual(got, code)
 
-    def test_unconnected_stub_is_a_blocked_error_not_a_traceback(self):
+    def test_engine_blocked_error_is_exit_3_not_a_traceback(self):
+        from unittest import mock
+
+        from ai_rules_generator.errors import BlockedError
+
+        def blocked(mode, **kwargs):
+            raise BlockedError("cannot write somewhere")
+
         out, err = io.StringIO(), io.StringIO()
-        code = cli.main(["generate"], stdin=io.StringIO(), stdout=out, stderr=err, cwd=self.root, package_root=S.ROOT)
+        with mock.patch.object(cli, "run_engine", blocked):
+            code = cli.main(["generate"], stdin=io.StringIO(), stdout=out, stderr=err, cwd=self.root,
+                            package_root=S.ROOT)
         self.assertEqual(code, 3)
-        self.assertIn("not connected", err.getvalue())
+        self.assertIn("cannot write somewhere", err.getvalue())
         self.assertNotIn("Traceback", err.getvalue())
 
 
@@ -556,12 +565,12 @@ class SubprocessTests(unittest.TestCase):
         self.assertIn("--yes", proc.stderr)
         self.assertEqual(S.snapshot(self.root), before)
 
-    def test_unconnected_engine_is_blocked_with_a_clear_message(self):
+    def test_read_only_modes_over_a_real_process_write_nothing(self):
         before = S.snapshot(self.root)
-        for argv in (["generate"], ["generate", "--check"], ["init", "--yes"]):
-            proc = S.run_subprocess(argv, self.root)
-            self.assertEqual(proc.returncode, 3, proc.stderr)
-            self.assertIn("not connected", proc.stderr)
+        proc = S.run_subprocess(["generate", "--dry-run"], self.root)
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        proc = S.run_subprocess(["generate", "--check"], self.root)
+        self.assertEqual((proc.returncode, proc.stderr), (1, ""))
         self.assertEqual(S.snapshot(self.root), before)
 
     def test_help_over_a_real_process(self):

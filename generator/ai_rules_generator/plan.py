@@ -1,0 +1,563 @@
+"""Change planning: old manifest x current disk x desired file map.
+
+``build_plan`` is a pure read. Every path is validated independently of the
+manifest (bounded to expected relative paths under the consumer, no symlinked
+parents, no unexpected types, no duplicated markers). Each path gets one
+action with a reason; ``conflict`` means apply would refuse to write.
+
+Actions: create, update, unchanged, adopt, insert, retarget, replace, remove,
+release, conflict.
+"""
+
+from __future__ import annotations
+
+import difflib
+import os
+import re
+import stat
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from . import GENERATED_DIR
+from .filemap import BlockEntry, FileMap, begin_marker, end_marker, render_block_text
+from .manifest import (
+    JOURNAL_REL,
+    MANIFEST_REL,
+    Manifest,
+    allowed_destination,
+    build_manifest,
+    path_problem,
+    sha256_bytes,
+)
+
+LEGACY_MARKER = "<!-- ai-rules-reference -->"
+LEGACY_NATIVE_TARGET = "../../.ai-rules/.github/agents/implementer-cloud.agent.md"
+LEGACY_AGENT_SOURCE = ".github/agents/implementer-cloud.agent.md"
+SKILL_DIR_RE = re.compile(r"^\.(?:claude|windsurf|github)/skills$")
+
+UNCHANGED = "unchanged"
+CONFLICT = "conflict"
+RELEASE = "release"
+
+
+@dataclass
+class Action:
+    path: str
+    kind: str  # file | block | symlink | copy | config | manifest
+    action: str
+    reason: str
+    abs: str = ""
+    old_bytes: Optional[bytes] = None
+    new_bytes: Optional[bytes] = None
+    old_link: Optional[str] = None
+    new_link: Optional[str] = None
+    mode: Optional[int] = None
+    pre: str = "absent"
+    delete: bool = False
+    copy_source: Optional[str] = None  # desired path whose bytes back a fallback copy
+    created_dirs_ok: bool = True
+
+    @property
+    def is_link_op(self) -> bool:
+        return self.kind == "symlink" and self.action in ("create", "retarget", "replace")
+
+    @property
+    def writes(self) -> bool:
+        return self.action not in (UNCHANGED, CONFLICT, RELEASE)
+
+
+def fingerprint(path: str) -> str:
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return "absent"
+    except (NotADirectoryError, OSError):
+        return "other"
+    if stat.S_ISLNK(st.st_mode):
+        return "link:" + os.readlink(path)
+    if stat.S_ISREG(st.st_mode):
+        with open(path, "rb") as handle:
+            return "file:" + sha256_bytes(handle.read())
+    if stat.S_ISDIR(st.st_mode):
+        return "dir"
+    return "other"
+
+
+def _dec(data: bytes) -> str:
+    return data.decode("utf-8", "surrogateescape")
+
+
+def _enc(text: str) -> bytes:
+    return text.encode("utf-8", "surrogateescape")
+
+
+# ------------------------------------------------------------------ regions
+
+
+def find_region(text: str, block_id: str) -> Tuple[str, Optional[Tuple[int, int]], str]:
+    """``("none"|"ok"|"bad", span, detail)``; the span covers markers and trailing newline."""
+    bm, em = begin_marker(block_id), end_marker(block_id)
+    begins: List[int] = []
+    ends: List[int] = []
+    pos = 0
+    for line in text.splitlines(True):
+        stripped = line.strip()
+        if stripped == bm:
+            begins.append(pos)
+        elif stripped == em:
+            ends.append(pos + len(line))
+        pos += len(line)
+    total = text.count(bm) + text.count(em)
+    if total == 0:
+        return "none", None, ""
+    if total != len(begins) + len(ends):
+        return "bad", None, "a marker for %r is not alone on its line" % block_id
+    if len(begins) != 1 or len(ends) != 1:
+        return "bad", None, "%d begin and %d end markers for %r (expected exactly one pair)" % (
+            len(begins), len(ends), block_id)
+    if begins[0] >= ends[0]:
+        return "bad", None, "the end marker for %r comes before its begin marker" % block_id
+    return "ok", (begins[0], ends[0]), ""
+
+
+def _normalize_region(region: str) -> str:
+    return region.rstrip("\n") + "\n"
+
+
+def frontmatter_end(text: str) -> int:
+    """Offset just after a leading YAML frontmatter block, or 0."""
+    if not (text.startswith("---\n") or text.startswith("---\r\n")):
+        return 0
+    pos = text.index("\n") + 1
+    for line in text[pos:].splitlines(True):
+        pos += len(line)
+        if line.rstrip("\r\n") in ("---", "..."):
+            return pos
+    return 0
+
+
+def _legacy_prefix_len(text: str, legacy: str) -> Optional[int]:
+    stub = legacy.rstrip("\n")
+    if stub and text.startswith(stub):
+        rest = text[len(stub):]
+        if rest == "" or rest.startswith("\n"):
+            return len(stub)
+    return None
+
+
+def _legacy_message(path: str, text: str, legacy: str) -> str:
+    lines = text.split("\n")
+    marker_line = next((i + 1 for i, l in enumerate(lines) if LEGACY_MARKER in l), 1)
+    delimiter = [l for l in legacy.rstrip("\n").split("\n") if l.strip()][-1] if legacy.strip() else ""
+    delim_line = next((i + 1 for i, l in enumerate(lines) if delimiter and l.strip() == delimiter.strip()), None)
+    start = 1 if text.startswith("---") else marker_line
+    span = "lines %d-%d" % (start, delim_line) if delim_line else "from line %d" % start
+    return ("%s contains the legacy ai-rules stub (marker %s) but it was customized, so it cannot be adopted "
+            "automatically. The customized legacy stub is %s. Delete those stub lines (keep your own text "
+            "below them) or restore them exactly as the legacy setup wrote them, then rerun generate"
+            % (path, LEGACY_MARKER, span))
+
+
+# --------------------------------------------------------------------- plan
+
+
+@dataclass
+class Plan:
+    root: str
+    desired: FileMap
+    config: Dict[str, Any]
+    package_root: Path
+    actions: List[Action] = field(default_factory=list)
+    entries: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    notes: List[str] = field(default_factory=list)
+
+    @property
+    def conflicts(self) -> List[Action]:
+        return [a for a in self.actions if a.action == CONFLICT]
+
+    @property
+    def has_changes(self) -> bool:
+        return any(a.action != UNCHANGED for a in self.actions)
+
+    @property
+    def drifted(self) -> List[Action]:
+        return [a for a in self.actions if a.action != UNCHANGED]
+
+    def manifest_bytes(self, outcomes: Optional[Dict[str, str]] = None) -> bytes:
+        """The manifest for the planned end state; ``outcomes`` maps a path to ``"copy"``."""
+        entries = []
+        for path, entry in self.entries.items():
+            if outcomes and outcomes.get(path) == "copy":
+                src = self.desired[path].fallback_copy_of
+                entry = {"path": path, "kind": "copy", "sha256": sha256_bytes(self.desired[src].content),
+                         "copy_of": src}
+            entries.append(entry)
+        return build_manifest(self.desired, self.config, self.package_root, entries)
+
+    def render_preview(self) -> str:
+        out: List[str] = []
+        for a in self.actions:
+            if a.action == UNCHANGED or a.kind == "config":
+                continue
+            out.append("## %s: %s (%s)\n" % (a.path, a.action, a.reason))
+            if a.action == RELEASE:
+                out.append("release: %s (left in place, no longer managed)\n" % a.path)
+            elif a.action == CONFLICT:
+                out.append("blocked: %s\n" % a.reason)
+            elif a.action == "remove" and a.delete and a.old_link is None:
+                out.append(unified(a.path, a.old_bytes, None))
+            elif a.kind == "symlink":
+                if a.old_link is not None and a.action == "remove":
+                    out.append("unlink: %s -> %s\n" % (a.path, a.old_link))
+                else:
+                    if a.old_link is not None:
+                        out.append("unlink: %s -> %s\n" % (a.path, a.old_link))
+                    elif a.old_bytes is not None:
+                        out.append("replace file: %s (%d bytes) with a link\n" % (a.path, len(a.old_bytes)))
+                    out.append("link: %s -> %s\n" % (a.path, a.new_link))
+            else:
+                out.append(unified(a.path, a.old_bytes, a.new_bytes))
+        return "".join(out)
+
+
+def unified(path: str, old: Optional[bytes], new: Optional[bytes]) -> str:
+    diff = difflib.unified_diff(
+        _dec(old).splitlines(True) if old is not None else [],
+        _dec(new).splitlines(True) if new is not None else [],
+        fromfile="a/" + path if old is not None else "/dev/null",
+        tofile="b/" + path if new is not None else "/dev/null",
+    )
+    return "".join(l if l.endswith("\n") else l + "\n" for l in diff)
+
+
+def _parent_problem(root: str, rel: str) -> Optional[str]:
+    current = root
+    for part in rel.split("/")[:-1]:
+        current = os.path.join(current, part)
+        try:
+            st = os.lstat(current)
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            return "cannot inspect parent directory %s (%s)" % (os.path.relpath(current, root), exc)
+        if stat.S_ISLNK(st.st_mode):
+            return "parent directory %s is a symlink" % os.path.relpath(current, root)
+        if not stat.S_ISDIR(st.st_mode):
+            return "parent %s is not a directory" % os.path.relpath(current, root)
+    return None
+
+
+def _read(path: str) -> bytes:
+    with open(path, "rb") as handle:
+        return handle.read()
+
+
+def _legacy_link_target(path: str) -> Optional[str]:
+    parent, _, name = path.rpartition("/")
+    if SKILL_DIR_RE.match(parent):
+        return "../../.ai-rules/skills/" + name
+    if path == ".github/agents/implementer-cloud.agent.md":
+        return LEGACY_NATIVE_TARGET
+    return None
+
+
+class _Builder:
+    def __init__(self, root: str, desired: FileMap, old: Optional[Manifest], package_root: Path,
+                 force_copy: bool, config: Dict[str, Any]) -> None:
+        self.root = root
+        self.desired = desired
+        self.old = old.entries if old else {}
+        self.package_root = Path(package_root)
+        self.force_copy = force_copy
+        self.plan = Plan(root=root, desired=desired, config=config, package_root=self.package_root)
+
+    def add(self, action: Action) -> Action:
+        self.plan.actions.append(action)
+        return action
+
+    def conflict(self, path: str, kind: str, reason: str) -> Action:
+        return self.add(Action(path=path, kind=kind, action=CONFLICT, reason=reason, abs=os.path.join(self.root, path)))
+
+    # -- desired entries -------------------------------------------------
+
+    def desired_entry(self, path: str) -> None:
+        entry = self.desired[path]
+        abs_path = os.path.join(self.root, path)
+        problem = None if allowed_destination(path, self.desired) else "destination is not an allowed generator path"
+        problem = problem or _parent_problem(self.root, path)
+        if problem:
+            self.conflict(path, entry.kind, problem)
+            self.plan.entries[path] = self._template(path)
+            return
+        if entry.kind == "file":
+            self._file(path, abs_path, entry)
+        elif entry.kind == "block":
+            self._block(path, abs_path, entry)
+        else:
+            self._link(path, abs_path, entry)
+
+    def _template(self, path: str, created_file: bool = False) -> Dict[str, Any]:
+        entry = self.desired[path]
+        if entry.kind == "file":
+            return {"path": path, "kind": "file", "sha256": sha256_bytes(entry.content)}
+        if entry.kind == "block":
+            region = render_block_text(entry)
+            return {"path": path, "kind": "block", "block_id": entry.block_id,
+                    "sha256": sha256_bytes(region.encode("utf-8")), "created_file": created_file}
+        return {"path": path, "kind": "symlink", "target": entry.target}
+
+    def _file(self, path: str, abs_path: str, entry: Any) -> None:
+        self.plan.entries[path] = self._template(path)
+        old = self.old.get(path)
+        pre = fingerprint(abs_path)
+        base = dict(path=path, kind="file", abs=abs_path, pre=pre, mode=entry.mode)
+        if pre == "absent":
+            self.add(Action(action="create", reason="missing", new_bytes=entry.content, **base))
+            return
+        if not pre.startswith("file:"):
+            self.conflict(path, "file", "a %s exists where a generated file is expected; it is never deleted"
+                          % ("symlink" if pre.startswith("link:") else "directory or special file"))
+            return
+        data = _read(abs_path)
+        mode = stat.S_IMODE(os.lstat(abs_path).st_mode)
+        base["mode"] = mode
+        if data == entry.content:
+            self.add(Action(action=UNCHANGED, reason="up to date", old_bytes=data, new_bytes=data, **base))
+        elif old is not None and old.get("kind") == "file" and sha256_bytes(data) == old["sha256"]:
+            self.add(Action(action="update", reason="stale generated file", old_bytes=data,
+                            new_bytes=entry.content, **base))
+        elif old is not None:
+            self.conflict(path, "file", "generated file was modified locally; edit outside managed content "
+                          "or delete it and rerun generate")
+        else:
+            self.conflict(path, "file", "a file you own already exists at this generator path and is not "
+                          "in the manifest; move or delete it, then rerun generate")
+
+    def _block(self, path: str, abs_path: str, entry: BlockEntry) -> None:
+        self.plan.entries[path] = self._template(path)
+        old = self.old.get(path)
+        pre = fingerprint(abs_path)
+        region_text = render_block_text(entry)
+        want = sha256_bytes(region_text.encode("utf-8"))
+        base = dict(path=path, kind="block", abs=abs_path, pre=pre, mode=0o644)
+        if pre == "absent":
+            self.plan.entries[path] = self._template(path, created_file=True)
+            self.add(Action(action="create", reason="missing",
+                            new_bytes=_enc(entry.new_file_prefix + region_text), **base))
+            return
+        if not pre.startswith("file:"):
+            self.conflict(path, "block", "an existing %s is not a regular file, so no managed block can "
+                          "be written there" % ("symlink" if pre.startswith("link:") else "directory or special file"))
+            return
+        data = _read(abs_path)
+        base["mode"] = stat.S_IMODE(os.lstat(abs_path).st_mode)
+        text = _dec(data)
+        status, span, detail = find_region(text, entry.block_id)
+        if status == "bad":
+            self.conflict(path, "block", "%s: %s; fix the markers by hand (keep exactly one pair) and rerun"
+                          % (path, detail))
+            return
+        if status == "ok":
+            assert span is not None
+            raw = text[span[0]:span[1]]
+            region = _normalize_region(raw)
+            have = sha256_bytes(region.encode("utf-8", "surrogateescape"))
+            created = bool(old and old.get("kind") == "block" and old.get("created_file"))
+            self.plan.entries[path] = self._template(path, created_file=created)
+            if have == want:
+                self.add(Action(action=UNCHANGED, reason="up to date", old_bytes=data, new_bytes=data, **base))
+                return
+            if old is not None and old.get("kind") == "block" and old.get("sha256") == have:
+                replacement = region_text if raw.endswith("\n") else region_text.rstrip("\n")
+                new = text[:span[0]] + replacement + text[span[1]:]
+                self.add(Action(action="update", reason="stale managed block", old_bytes=data,
+                                new_bytes=_enc(new), **base))
+                return
+            self.conflict(path, "block", "edits within managed content in %s: the region between the %s markers "
+                          "differs from what generate wrote. Move your changes outside the markers (above the "
+                          "begin line or below the end line), then rerun generate; or delete the region to have "
+                          "it rewritten" % (path, entry.block_id))
+            return
+        # No markers at all.
+        if LEGACY_MARKER in text:
+            cut = _legacy_prefix_len(text, entry.legacy_template) if entry.legacy_template else None
+            if cut is not None:
+                rest = text[cut:]
+                if rest.startswith("\n"):
+                    rest = rest[1:]
+                new = entry.new_file_prefix + region_text + rest
+                self.add(Action(action="adopt", reason="exact legacy stub replaced by a managed block",
+                                old_bytes=data, new_bytes=_enc(new), **base))
+                return
+            self.conflict(path, "block", _legacy_message(path, text, entry.legacy_template or ""))
+            return
+        if text.strip() == "":
+            self.plan.entries[path] = self._template(path, created_file=False)
+            self.add(Action(action="insert", reason="empty file", old_bytes=data,
+                            new_bytes=_enc(entry.new_file_prefix + region_text), **base))
+            return
+        fm = frontmatter_end(text)
+        if fm:
+            head, rest = text[:fm], text[fm:]
+            new = head + region_text + ("\n" + rest if rest else "")
+        else:
+            new = entry.new_file_prefix + region_text + "\n" + text
+        self.add(Action(action="insert", reason="managed block added to your file", old_bytes=data,
+                        new_bytes=_enc(new), **base))
+
+    def _link(self, path: str, abs_path: str, entry: Any) -> None:
+        self.plan.entries[path] = self._template(path)
+        old = self.old.get(path)
+        pre = fingerprint(abs_path)
+        base = dict(path=path, kind="symlink", abs=abs_path, pre=pre, new_link=entry.target)
+        source = entry.fallback_copy_of
+        gen = self.desired[source].content if source and source in self.desired else None
+        if self.force_copy and gen is not None:
+            base["copy_source"] = source
+        if pre == "absent":
+            self.add(Action(action="create", reason="missing link", **base))
+            return
+        if pre.startswith("link:"):
+            target = pre[5:]
+            if target == entry.target:
+                self.add(Action(action=UNCHANGED, reason="up to date", old_link=target, **base))
+            elif target == _legacy_link_target(path):
+                self.add(Action(action="retarget", reason="verified legacy link", old_link=target, **base))
+            elif old is not None and old.get("kind") == "symlink" and old.get("target") == target:
+                self.add(Action(action="retarget", reason="stale generated link", old_link=target, **base))
+            else:
+                self.conflict(path, "symlink", "a symlink to %s that this tool does not own is in the way; "
+                              "remove or repoint it, then rerun" % target)
+            return
+        if pre.startswith("file:") and gen is not None:
+            data = _read(abs_path)
+            base["old_bytes"] = data
+            recorded = old is not None and old.get("kind") == "copy" and old.get("sha256") == sha256_bytes(data)
+            if data == gen and old is not None and old.get("kind") == "copy":
+                self.plan.entries[path] = {"path": path, "kind": "copy", "sha256": sha256_bytes(gen),
+                                           "copy_of": source}
+                self.add(Action(action=UNCHANGED, reason="verified copy up to date", **base))
+            elif data == gen:
+                self.add(Action(action="replace", reason="unrecorded copy equal to the generated file", **base))
+            elif recorded:
+                self.add(Action(action="replace", reason="stale verified copy", **base))
+            elif data == self._legacy_agent():
+                self.add(Action(action="replace", reason="known unmodified legacy copy", **base))
+            else:
+                self.conflict(path, "symlink", "a file with different content is at this link path; it is never "
+                              "overwritten. Move it aside and rerun")
+            return
+        self.conflict(path, "symlink", "a %s is at this link path; it is never deleted. Move it aside and "
+                      "rerun" % ("regular file" if pre.startswith("file:") else "directory or special file"))
+
+    def _legacy_agent(self) -> Optional[bytes]:
+        try:
+            return _read(str(self.package_root / LEGACY_AGENT_SOURCE))
+        except OSError:
+            return None
+
+    # -- removals ----------------------------------------------------------
+
+    def removal(self, path: str, old: Dict[str, Any]) -> None:
+        abs_path = os.path.join(self.root, path)
+        kind = old["kind"]
+        pre = fingerprint(abs_path)
+        base = dict(path=path, kind=kind if kind != "copy" else "symlink", abs=abs_path, pre=pre)
+        if not allowed_destination(path):
+            self.conflict(path, kind, "manifest path is outside the allowed generator destinations")
+            return
+        problem = _parent_problem(self.root, path)
+        if problem:
+            self.conflict(path, kind, problem)
+            return
+        if pre == "absent":
+            self.add(Action(action=RELEASE, reason="already gone; dropped from the manifest", **base))
+            return
+        if kind == "file" and pre == "file:" + old["sha256"] or kind == "copy" and pre == "file:" + old["sha256"]:
+            data = _read(abs_path)
+            self.add(Action(action="remove", reason="no longer selected", old_bytes=data, delete=True, **base))
+            return
+        if kind == "symlink" and pre == "link:" + old["target"]:
+            self.add(Action(action="remove", reason="no longer selected", old_link=old["target"], delete=True,
+                            **base))
+            return
+        if kind == "block" and pre.startswith("file:"):
+            data = _read(abs_path)
+            text = _dec(data)
+            status, span, detail = find_region(text, old["block_id"])
+            if status == "ok":
+                assert span is not None
+                have = sha256_bytes(_normalize_region(text[span[0]:span[1]]).encode("utf-8", "surrogateescape"))
+                if have == old["sha256"]:
+                    new = text[:span[0]] + text[span[1]:]
+                    base["mode"] = stat.S_IMODE(os.lstat(abs_path).st_mode)
+                    if old.get("created_file") and new.strip() == "":
+                        self.add(Action(action="remove", reason="no longer selected; generated file removed",
+                                        old_bytes=data, delete=True, **base))
+                    else:
+                        self.add(Action(action="remove", reason="no longer selected; managed block removed",
+                                        old_bytes=data, new_bytes=_enc(new), **base))
+                    return
+        self.add(Action(action=RELEASE, reason="no longer selected but modified since generation; "
+                        "left untouched and dropped from the manifest", **base))
+
+
+def build_plan(consumer_root: Path, desired: FileMap, old_manifest: Optional[Manifest], config_save: Any = None,
+               *, package_root: Optional[Path] = None, config: Optional[Dict[str, Any]] = None,
+               force_copy: bool = False) -> Plan:
+    root = str(consumer_root)
+    package_root = Path(package_root) if package_root is not None else Path(".")
+    builder = _Builder(root, desired, old_manifest, package_root, force_copy, config or {})
+    for path in sorted(desired):
+        builder.desired_entry(path)
+    for path in sorted(builder.old):
+        if path not in desired:
+            builder.removal(path, builder.old[path])
+    plan = builder.plan
+    # Entries of released (modified) removals are already absent from plan.entries.
+    if config_save is not None:
+        target = str(config_save.path)
+        rel = os.path.relpath(target, root)
+        pre = fingerprint(target)
+        new = config_save.content.encode("utf-8")
+        if pre == "absent":
+            plan.actions.append(Action(path=rel, kind="config", action="create", reason="new config file",
+                                       abs=target, new_bytes=new, mode=0o644, pre=pre))
+        elif pre.startswith("file:"):
+            data = _read(target)
+            if data == new:
+                plan.actions.append(Action(path=rel, kind="config", action=UNCHANGED, reason="up to date",
+                                           abs=target, old_bytes=data, new_bytes=data, pre=pre))
+            else:
+                plan.actions.append(Action(path=rel, kind="config", action="update", reason="config changed",
+                                           abs=target, old_bytes=data, new_bytes=new,
+                                           mode=stat.S_IMODE(os.lstat(target).st_mode), pre=pre))
+        else:
+            plan.actions.append(Action(path=rel, kind="config", action=CONFLICT,
+                                       reason="the config path is not a regular file", abs=target, pre=pre))
+    manifest_abs = os.path.join(root, MANIFEST_REL)
+    mpre = fingerprint(manifest_abs)
+    mbytes = plan.manifest_bytes({p: "copy" for p, a in [(a.path, a) for a in plan.actions]
+                                  if force_copy and a.is_link_op and a.copy_source})
+    mproblem = _parent_problem(root, MANIFEST_REL)
+    if mproblem:
+        plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action=CONFLICT, reason=mproblem,
+                                   abs=manifest_abs, pre=mpre))
+    elif mpre == "absent":
+        plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action="create", reason="manifest missing",
+                                   abs=manifest_abs, new_bytes=mbytes, mode=0o644, pre=mpre))
+    elif mpre == "file:" + sha256_bytes(mbytes):
+        plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action=UNCHANGED, reason="up to date",
+                                   abs=manifest_abs, old_bytes=mbytes, new_bytes=mbytes, pre=mpre, mode=0o644))
+    elif mpre.startswith("file:"):
+        plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action="update", reason="manifest stale",
+                                   abs=manifest_abs, old_bytes=_read(manifest_abs), new_bytes=mbytes, pre=mpre,
+                                   mode=stat.S_IMODE(os.lstat(manifest_abs).st_mode)))
+    else:
+        plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action=CONFLICT,
+                                   reason="the manifest path is not a regular file", abs=manifest_abs, pre=mpre))
+    return plan
+
+
+__all__ = ["Action", "Plan", "build_plan", "fingerprint", "unified", "JOURNAL_REL", "GENERATED_DIR", "path_problem"]

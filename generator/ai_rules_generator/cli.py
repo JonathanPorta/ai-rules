@@ -341,6 +341,13 @@ def main(argv: Optional[List[str]] = None, *, stdin: Optional[TextIO] = None, st
         text = exc.render()
         err.write((text if text else type(exc).__name__) + "\n")
         return exc.exit_code
+    except BrokenPipeError:  # e.g. `generate --dry-run | head`; keep the interpreter quiet at exit
+        try:
+            import os
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except (OSError, ValueError, AttributeError):
+            pass
+        return EXIT_BLOCKED
     except KeyboardInterrupt:
         err.write("cancelled; nothing was written\n")
         return EXIT_USAGE
