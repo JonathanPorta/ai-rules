@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "workflows": {
+    "shared-local": "edit-only",
+    "remote-github": "pull-request"
+  },
+  "domains": { "design": false },
+  "rules": { "human-copyable-outputs": false }
+}

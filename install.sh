@@ -120,6 +120,7 @@ usage() {
   local exit_code="${1:-0}"
   cat <<EOF
 Usage: $(basename "$0") [OPTIONS]
+       $(basename "$0") init|generate [OPTIONS]
 
 Install or update ai-rules in the current repository via git subtree.
 With no options: install ai-rules if ${PREFIX}/ is absent, otherwise update
@@ -136,6 +137,11 @@ Options:
                change it would make — but performs neither.
   -h, --help   Show this help message and exit.
 
+Generator commands (run offline from the installed package; see their --help):
+  init         Choose settings with prompts, save the config and generate.
+  generate     Render the generated instructions from the config
+               (--dry-run previews, --check reports drift).
+
 Identity is resolved from these environment variables, falling back to the
 values stamped into this script:
   AI_RULES_HOST    (default: ${HOST})
@@ -146,6 +152,8 @@ Examples:
   $(basename "$0")                          # install or update to latest
   $(basename "$0") --check                  # report status without changing anything
   $(basename "$0") --dry-run                # preview without changing anything
+  $(basename "$0") init                     # choose settings and generate
+  $(basename "$0") generate --check         # report drift without changing anything
   curl -fsSL <raw-url>/install.sh | bash -s -- --dry-run
 EOF
   exit "$exit_code"
@@ -238,6 +246,35 @@ run_check() {
   printf '  %-19s %s\n' "to update:" "$to_update"
   return 0
 }
+
+# -------------------------------------------------------------------
+# Generator commands (init, generate)
+# -------------------------------------------------------------------
+# Dispatched before the release lookup, clean-tree checks and subtree
+# operations. The generator runs offline from the local package next to this
+# script; the caller's working directory is left unchanged.
+if [[ "${1:-}" == "init" || "${1:-}" == "generate" ]]; then
+  _gen_src="${BASH_SOURCE[0]:-}"
+  _gen_dir=""
+  if [[ -n "$_gen_src" && -f "$_gen_src" ]]; then
+    _gen_hops=0
+    while [[ -L "$_gen_src" && "$_gen_hops" -lt 20 ]]; do
+      _gen_link="$(readlink "$_gen_src")"
+      case "$_gen_link" in
+        /*) _gen_src="$_gen_link" ;;
+        *) _gen_src="$(dirname "$_gen_src")/$_gen_link" ;;
+      esac
+      _gen_hops=$((_gen_hops + 1))
+    done
+    _gen_dir="$(cd "$(dirname "$_gen_src")" && pwd -P)"
+  fi
+  if [[ -z "$_gen_dir" || ! -f "$_gen_dir/generator/run.sh" ]]; then
+    echo "ai-rules: '$1' needs the generator sources next to install.sh, which a piped bootstrap does not have." >&2
+    echo "ai-rules: Bootstrap first (curl ... | bash), then run: .ai-rules/install.sh $1" >&2
+    exit 3
+  fi
+  exec "$_gen_dir/generator/run.sh" "$@"
+fi
 
 # -------------------------------------------------------------------
 # Argument parsing
@@ -373,6 +410,7 @@ if [[ ! -d "$PREFIX" ]]; then
     info "  1. Run: ${PREFIX}/setup.sh --platforms cursor,windsurf,copilot"
     info "  2. Commit the generated platform stubs"
     info "  3. Read ${PREFIX}/AGENTS.md to understand the rules"
+    info "  Or generate per-repository instructions instead: ${PREFIX}/install.sh init"
   fi
 
 elif [[ -f "$VERSION_FILE" ]]; then

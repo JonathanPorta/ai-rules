@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jonathanporta.github.io/ai-rules/schemas/ai-rules.v1.schema.json",
+  "title": "ai-rules configuration, version 1",
+  "description": "Configuration for the ai-rules generator. Generated from generator/catalog.json; do not edit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional editor metadata. It is accepted and never fetched."
+    },
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Schema version of the ai-rules config. It is independent of the release tag.",
+      "default": 1
+    },
+    "workflows": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shared-local": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "edit-only"
+          ],
+          "description": "How agents deliver changes in a checkout shared with a person or sync tool. Rule 09 still controls publication authority; this setting never grants it.",
+          "default": "standard"
+        },
+        "remote-github": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "pull-request"
+          ],
+          "description": "How agents deliver changes when working remotely through GitHub. Rule 09 still controls publication authority; this setting never grants it.",
+          "default": "standard"
+        }
+      },
+      "description": "Settings under workflows."
+    },
+    "domains": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "design": {
+          "type": "boolean",
+          "description": "Default selection for every design rule (30 to 38).",
+          "default": true
+        }
+      },
+      "description": "Settings under domains."
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tdd-enforcement": {
+          "type": "boolean",
+          "description": "Require red-then-green evidence for automated tests. Off by default. It extends the validation-first rule, which always applies.",
+          "default": false
+        },
+        "branch-pr-commit-conventions": {
+          "type": "boolean",
+          "description": "Branch, pull request title and commit naming conventions. On by default. Turning it off changes naming conventions only; publication authority stays with the git and publication rule.",
+          "default": true
+        },
+        "styleguide-overlays": {
+          "type": "boolean",
+          "description": "Optional private writing-style inputs loaded from .ai-local/. Off by default. The generator never reads or packages private contents.",
+          "default": false
+        },
+        "human-copyable-outputs": {
+          "type": "boolean",
+          "description": "Write paste-ready prose to a temporary file and print a clipboard command for the human. On by default. Turning it off removes only that convenience.",
+          "default": true
+        },
+        "design-principles": {
+          "type": "boolean",
+          "description": "Principles that make a product coherent, trustworthy and polished. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+          "default": true
+        },
+        "ux-brief-and-intent": {
+          "type": "boolean",
+          "description": "Define the user, job, emotional goal and success criteria before screen work. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+          "default": true
+        },
+        "information-architecture": {
+          "type": "boolean",
+          "description": "Organize navigation and content so it stays legible as it grows. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+          "default": true
+        },
+        "user-journeys-and-state-inventory": {
+          "type": "boolean",
+          "description": "Enumerate flows and states before polishing screens. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+          "default": true
+        },
+        "trust-feedback-and-confirmation": {
+          "type": "boolean",
+          "description": "Make system status visible and risky actions proportionate. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+          "default": true
+        },
+        "visual-system-and-hierarchy": {
+          "type": "boolean",
+          "description": "Create emphasis, rhythm and visual coherence. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+          "default": true
+        },
+        "screen-review-and-critique": {
+          "type": "boolean",
+          "description": "Evaluate screens with concrete review questions. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+          "default": true
+        },
+        "accessibility-and-legibility": {
+          "type": "boolean",
+          "description": "Keep the interface usable, readable and robust. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+          "default": true
+        },
+        "design-memory-and-consistency": {
+          "type": "boolean",
+          "description": "Preserve recurring patterns and decisions over time. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+          "default": true
+        }
+      },
+      "description": "Settings under rules."
+    },
+    "platforms": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "copilot",
+          "cursor",
+          "windsurf",
+          "amp"
+        ]
+      },
+      "uniqueItems": true,
+      "description": "Unique list of platforms to generate. Replaces the default list; an empty list means portable instructions only.",
+      "default": [
+        "claude",
+        "copilot"
+      ]
+    },
+    "skills": {
+      "type": "boolean",
+      "description": "Include skill packages and their discovery links or references.",
+      "default": true
+    },
+    "agents": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "implementer-cloud": {
+          "type": "boolean",
+          "description": "Native Copilot cloud agent wiring. Defaults on when copilot is selected. An explicit true without copilot is a configuration error.",
+          "default": true
+        }
+      },
+      "description": "Settings under agents."
+    }
+  }
+}

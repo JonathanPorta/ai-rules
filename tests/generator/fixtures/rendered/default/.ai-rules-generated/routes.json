@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "entry": "AGENTS.md",
+  "selection": {
+    "by": "how the agent accesses the repository at task time",
+    "use": [
+      "explicit runner context",
+      "clear user instruction"
+    ],
+    "never_use": [
+      "platform name",
+      "git directory",
+      "branch",
+      "machine that generated the files"
+    ],
+    "apply_before": [
+      "role",
+      "adapter",
+      "skill"
+    ],
+    "git_permissions_enforced_by_instructions": false,
+    "publication_authority": "rules/09-git-and-publication-boundaries.md",
+    "credential_boundary": "rules/07-command-surface.md#secret-management"
+  },
+  "contexts": {
+    "review": {
+      "route": "review"
+    },
+    "shared-local": {
+      "workflow": "standard",
+      "route": "standard"
+    },
+    "remote-github": {
+      "workflow": "standard",
+      "route": "standard"
+    },
+    "other": {
+      "route": "standard"
+    },
+    "ambiguous": {
+      "route": null,
+      "behavior": "inspect-only-ask-one-question",
+      "applies_when": "possible routes differ",
+      "proceeds_when_routes_identical": true,
+      "blocks": false
+    }
+  },
+  "routes": {
+    "review": {
+      "file": "routes/review.md",
+      "title": "Review",
+      "workflow": null,
+      "allowed": [
+        "read.relevant-context",
+        "git.read-only-inspect",
+        "check.run-validation",
+        "review.report-findings",
+        "ask.clarifying-question"
+      ],
+      "conditions": {},
+      "prohibited": [
+        "edit.implementation",
+        "git.stage",
+        "git.commit",
+        "git.push",
+        "remote.pr.create",
+        "remote.merge",
+        "review.submit",
+        "artifact.task-file",
+        "artifact.session-state",
+        "artifact.prd"
+      ],
+      "prohibited_conditions": {
+        "review.submit": "without-direct-authorization"
+      },
+      "required_evidence": [
+        "evidence.finding-cites-requirement",
+        "evidence.independently-reproduced"
+      ],
+      "loaded_files": [
+        "routes/review.md",
+        "agents/reviewer.md",
+        "rules/09-git-and-publication-boundaries.md",
+        "rules/10-branch-pr-commit-conventions.md"
+      ]
+    },
+    "standard": {
+      "file": "routes/standard.md",
+      "title": "Standard authoring",
+      "workflow": "standard",
+      "allowed": [
+        "read.relevant-context",
+        "git.read-only-inspect",
+        "edit.implementation",
+        "check.run-validation",
+        "artifact.task-file",
+        "artifact.session-state",
+        "artifact.prd",
+        "git.stage",
+        "git.commit",
+        "git.branch.create",
+        "git.push",
+        "remote.pr.create",
+        "remote.merge",
+        "report.in-response",
+        "ask.clarifying-question"
+      ],
+      "conditions": {
+        "git.push": "rule-09-authorization",
+        "remote.merge": "rule-09-authorization",
+        "remote.pr.create": "rule-09-authorization"
+      },
+      "prohibited": [],
+      "prohibited_conditions": {},
+      "required_evidence": [
+        "evidence.validation-output",
+        "evidence.acceptance-mapping"
+      ],
+      "loaded_files": [
+        "routes/standard.md",
+        "rules/00-project-planning.md",
+        "rules/01-workflow-overview.md",
+        "rules/02-prd.md",
+        "rules/03-task-generation.md",
+        "rules/04-validation-first.md",
+        "rules/05-task-execution.md",
+        "rules/06-session-state.md",
+        "rules/07-command-surface.md",
+        "rules/09-git-and-publication-boundaries.md",
+        "rules/13-phase-gate-audits.md",
+        "rules/10-branch-pr-commit-conventions.md",
+        "rules/12-human-copyable-outputs.md"
+      ],
+      "on_demand_files": [
+        "rules/design/30-design-principles.md",
+        "rules/design/31-ux-brief-and-intent.md",
+        "rules/design/32-information-architecture.md",
+        "rules/design/33-user-journeys-and-state-inventory.md",
+        "rules/design/34-trust-feedback-and-confirmation.md",
+        "rules/design/35-visual-system-and-hierarchy.md",
+        "rules/design/36-screen-review-and-critique.md",
+        "rules/design/37-accessibility-and-legibility.md",
+        "rules/design/38-design-memory-and-consistency.md"
+      ]
+    }
+  }
+}

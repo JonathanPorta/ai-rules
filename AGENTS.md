@@ -42,15 +42,19 @@ These rules are mandatory for all feature work. Read all of them before starting
 8. [Git and Publication Boundaries](rules/09-git-and-publication-boundaries.md) — Remote mutation is local-only by default and allowed within explicit human authorization
 9. [Phase-Gate Audits](rules/13-phase-gate-audits.md) — Verify at task completion, feature completion and genuine phase exits; recheck only evidence that became unreliable
 
+<!-- ai-rules:when key="any-design" -->
 ## Domain Rule Sets
 
 These rules are required **when the work includes user-facing UX, UI, flows,
 IA, screen specs, design systems, or design critique**.
 
+<!-- ai-rules:region id="numbering-comment" -->
 <!-- Rule numbering: 00–07 + 09 + 13 core (required), 08 + 10–12 optional
      (see Available/Enabled lists below), 14–29 reserved, 30–38 design domain. -->
 
 
+<!-- ai-rules:endregion -->
+<!-- ai-rules:region id="domain-rules" -->
 30. [Design Principles](rules/design/30-design-principles.md) — What makes a product feel coherent, trustworthy, and polished
 31. [UX Brief and Intent](rules/design/31-ux-brief-and-intent.md) — Define the user, job, emotional goal, and success criteria
 32. [Information Architecture](rules/design/32-information-architecture.md) — Organize navigation and content so it stays legible under growth
@@ -60,9 +64,12 @@ IA, screen specs, design systems, or design critique**.
 36. [Screen Review and Critique](rules/design/36-screen-review-and-critique.md) — Evaluate screens with concrete review questions
 37. [Accessibility and Legibility](rules/design/37-accessibility-and-legibility.md) — Ensure the interface is usable, readable, and robust
 38. [Design Memory and Consistency](rules/design/38-design-memory-and-consistency.md) — Preserve recurring patterns and decisions over time
+<!-- ai-rules:endregion -->
 
+<!-- ai-rules:end -->
 ## Optional Rules
 
+<!-- ai-rules:region id="optional-rules" -->
 Optional rules listed under **Available** are inactive in this repo;
 those under **Enabled** are active. Forks edit the lists to taste — move
 a rule from Available to Enabled to turn it on, or vice versa.
@@ -74,6 +81,7 @@ a rule from Available to Enabled to turn it on, or vice versa.
 **Enabled:**
 - [Branch, PR, and Commit Conventions](rules/10-branch-pr-commit-conventions.md) — `{initials}/{type}/slug` branches, `type: Title Cased` PR titles, squash-merge default
 - [Human-Copyable Outputs](rules/12-human-copyable-outputs.md) — Write paste-ready prose to `/tmp/ai-*` files with a clipboard command for the human
+<!-- ai-rules:endregion -->
 
 ## Core Principles
 
@@ -110,6 +118,8 @@ a rule from Available to Enabled to turn it on, or vice versa.
    loss — from compaction, session end, or conversation switch — does not mean
    knowledge loss. Decisions made by the human are especially expensive to lose.
 
+<!-- ai-rules:when key="any-design" -->
 10. **Design the state machine, not just the hero screen.** For user-facing work,
     spend effort on orientation, trust, progress visibility, edge states, and
     confirmation moments — not only on a polished happy path.
+<!-- ai-rules:end -->

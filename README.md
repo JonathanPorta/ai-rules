@@ -83,9 +83,14 @@ git submodule add https://github.com/JonathanPorta/ai-rules.git .ai-rules
 cp -r ai-rules/ /path/to/your/project/.ai-rules/
 ```
 
+After installing, choose your settings with `.ai-rules/install.sh init`. See
+[Configure the Rules with `ai-rules.yaml`](#configure-the-rules-with-ai-rulesyaml).
+
 ## Platform Setup
 
-After installing, generate platform-specific config stubs:
+The `setup.sh` path below is unchanged and keeps working for existing
+consumers. New repositories can use the generator instead; see the next
+section. To generate platform-specific config stubs with `setup.sh`:
 
 ```bash
 # Use the defaults (claude + copilot)
@@ -120,6 +125,51 @@ project-specific additions.
 
 Stub bodies live in `templates/platform-stubs/`. To add a platform, edit
 `PLATFORMS_TABLE` in `setup.sh` and drop a matching template file there.
+
+## Configure the Rules with `ai-rules.yaml`
+
+Choose which rules, workflows, platforms and skills a repository gets with one
+small config file, `ai-rules.yaml` (or `.json`). A file containing only
+`version: 1` selects the defaults. Run `.ai-rules/install.sh init` to choose
+settings with prompts, or `.ai-rules/install.sh generate` to render from an
+existing file. No setting grants publication rights or suppresses a safety or
+review requirement.
+
+```bash
+# Choose settings with prompts, preview the diff, then write ai-rules.yaml
+# and the generated files
+.ai-rules/install.sh init
+
+# The same with no prompts: defaults, existing values and flags only
+.ai-rules/install.sh init --yes
+
+# Render from the config you already have
+.ai-rules/install.sh generate
+
+# Report drift without changing anything (exit 1 when files differ), or
+# preview the diffs without writing
+.ai-rules/install.sh generate --check
+.ai-rules/install.sh generate --dry-run
+```
+
+`ai-rules.yaml` lives at the repository root. The generated instructions go to
+`.ai-rules-generated/`, and the selected platforms get managed blocks in
+`CLAUDE.md`, `AGENTS.md` and `.github/copilot-instructions.md`. Text outside
+the markers in those files is yours and is never rewritten. Commit the config
+and the generated files. The generator needs Python 3.9 or newer and one
+isolated environment, created once; if it is missing, the command exits 3 and
+prints the exact command to create it.
+
+Repositories wired with `setup.sh` keep working unchanged. If you later run
+`init` or `generate` there, `--dry-run` shows each legacy stub that would be
+replaced by a managed block before anything is written. To change the rules or
+the generator, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+- Settings reference: <https://jonathanporta.github.io/ai-rules/>
+- JSON Schema for editors: <https://jonathanporta.github.io/ai-rules/schemas/ai-rules.v1.schema.json>
+
+Both links become live after the Pages workflow first deploys from `main`.
+Build the reference locally with `make docs`; it writes `_site/`.
 
 ## Role-Based Agents
 
@@ -402,6 +452,11 @@ everything else → patch.
 
 The `.version` file tracks the installed version and origin, used by the
 installer to detect updates.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers setup, the daily commands, how to add
+a rule through the catalog and how to recover from drift.
 
 ## License
 

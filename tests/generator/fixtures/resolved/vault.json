@@ -1,0 +1,57 @@
+{
+  "config": {
+    "version": 1,
+    "workflows": {
+      "shared-local": "edit-only",
+      "remote-github": "pull-request"
+    },
+    "domains": {
+      "design": false
+    },
+    "rules": {
+      "tdd-enforcement": false,
+      "branch-pr-commit-conventions": true,
+      "styleguide-overlays": false,
+      "human-copyable-outputs": false,
+      "design-principles": false,
+      "ux-brief-and-intent": false,
+      "information-architecture": false,
+      "user-journeys-and-state-inventory": false,
+      "trust-feedback-and-confirmation": false,
+      "visual-system-and-hierarchy": false,
+      "screen-review-and-critique": false,
+      "accessibility-and-legibility": false,
+      "design-memory-and-consistency": false
+    },
+    "platforms": [
+      "claude",
+      "copilot"
+    ],
+    "skills": true,
+    "agents": {
+      "implementer-cloud": true
+    }
+  },
+  "sources": {
+    "version": "file:ai-rules.yaml",
+    "workflows.shared-local": "file:ai-rules.yaml",
+    "workflows.remote-github": "file:ai-rules.yaml",
+    "domains.design": "file:ai-rules.yaml",
+    "rules.tdd-enforcement": "default",
+    "rules.branch-pr-commit-conventions": "default",
+    "rules.styleguide-overlays": "default",
+    "rules.human-copyable-outputs": "file:ai-rules.yaml",
+    "rules.design-principles": "inherited:domains.design",
+    "rules.ux-brief-and-intent": "inherited:domains.design",
+    "rules.information-architecture": "inherited:domains.design",
+    "rules.user-journeys-and-state-inventory": "inherited:domains.design",
+    "rules.trust-feedback-and-confirmation": "inherited:domains.design",
+    "rules.visual-system-and-hierarchy": "inherited:domains.design",
+    "rules.screen-review-and-critique": "inherited:domains.design",
+    "rules.accessibility-and-legibility": "inherited:domains.design",
+    "rules.design-memory-and-consistency": "inherited:domains.design",
+    "platforms": "default",
+    "skills": "default",
+    "agents.implementer-cloud": "derived:platforms"
+  }
+}

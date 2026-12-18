@@ -1,0 +1,33 @@
+<section class="setting" id="{{anchor}}" data-setting="{{key}}" data-search="{{search}}" aria-labelledby="{{anchor}}-title">
+<h3 id="{{anchor}}-title"><code>{{key}}</code><a class="permalink" href="#{{anchor}}" aria-label="Permalink to {{key}}">#</a></h3>
+<p>{{help}}</p>
+<dl class="facts">
+<div><dt>Key</dt><dd data-part="key"><code>{{key}}</code>, {{kind}}</dd></div>
+<div><dt>Type</dt><dd data-part="type">{{type}}</dd></div>
+<div><dt>Values</dt><dd data-part="values">{{values}}</dd></div>
+<div><dt>Default</dt><dd data-part="default">{{default}}</dd></div>
+<div><dt>Applies to</dt><dd data-part="applicability">{{applicability}}</dd></div>
+<div><dt>Dependencies</dt><dd data-part="dependencies">{{dependencies}}</dd></div>
+<div><dt>Effect</dt><dd data-part="effect">{{effect}}</dd></div>
+<div><dt>Limits</dt><dd data-part="limits">{{limits}}</dd></div>
+<div><dt>Command line</dt><dd data-part="cli">{{cli_text}}</dd></div>
+</dl>
+<div data-part="examples">
+<h4>Copyable examples</h4>
+<div class="cols">
+<div>
+<p class="label">ai-rules.yaml</p>
+{{yaml_block}}
+</div>
+<div>
+<p class="label">ai-rules.json</p>
+{{json_block}}
+</div>
+</div>
+{{cli_block}}
+</div>
+<div data-part="before-after">
+<h4>Before and after output</h4>
+{{before_after}}
+</div>
+</section>

@@ -1,0 +1,4 @@
+version: 1
+rules:
+  tdd-enforcement: true
+  tdd-enforcement: false

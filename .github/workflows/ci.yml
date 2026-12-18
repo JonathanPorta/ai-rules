@@ -671,3 +671,32 @@ jobs:
           # Installed tag == latest → already up to date
           out=$(AI_RULES_LATEST_TAG=v0.1.0 bash "$GITHUB_WORKSPACE/install.sh" --dry-run 2>&1)
           echo "$out" | grep -qi "Already up to date"
+
+  # Generator command surface (Rule 07: CI calls the Make targets).
+  # Later work appends `make install-test` and `make docs` to this job.
+  generator:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      # shellcheck is preinstalled on ubuntu runners; macOS skips it.
+      AI_RULES_REQUIRE_SHELLCHECK: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+
+      - name: Create the generator environment
+        run: make setup
+
+      - name: Static checks
+        run: make check
+
+      - name: Full test suite
+        run: make test
+
+      - name: Real install and upgrade against local repositories
+        run: make install-test
+
+      - name: Build the settings reference
+        run: make docs

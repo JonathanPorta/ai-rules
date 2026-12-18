@@ -1,0 +1,57 @@
+{
+  "config": {
+    "version": 1,
+    "workflows": {
+      "shared-local": "standard",
+      "remote-github": "standard"
+    },
+    "domains": {
+      "design": true
+    },
+    "rules": {
+      "tdd-enforcement": false,
+      "branch-pr-commit-conventions": true,
+      "styleguide-overlays": false,
+      "human-copyable-outputs": true,
+      "design-principles": true,
+      "ux-brief-and-intent": true,
+      "information-architecture": true,
+      "user-journeys-and-state-inventory": true,
+      "trust-feedback-and-confirmation": true,
+      "visual-system-and-hierarchy": true,
+      "screen-review-and-critique": true,
+      "accessibility-and-legibility": true,
+      "design-memory-and-consistency": true
+    },
+    "platforms": [
+      "claude",
+      "copilot"
+    ],
+    "skills": true,
+    "agents": {
+      "implementer-cloud": true
+    }
+  },
+  "sources": {
+    "version": "default",
+    "workflows.shared-local": "default",
+    "workflows.remote-github": "default",
+    "domains.design": "default",
+    "rules.tdd-enforcement": "default",
+    "rules.branch-pr-commit-conventions": "default",
+    "rules.styleguide-overlays": "default",
+    "rules.human-copyable-outputs": "default",
+    "rules.design-principles": "inherited:domains.design",
+    "rules.ux-brief-and-intent": "inherited:domains.design",
+    "rules.information-architecture": "inherited:domains.design",
+    "rules.user-journeys-and-state-inventory": "inherited:domains.design",
+    "rules.trust-feedback-and-confirmation": "inherited:domains.design",
+    "rules.visual-system-and-hierarchy": "inherited:domains.design",
+    "rules.screen-review-and-critique": "inherited:domains.design",
+    "rules.accessibility-and-legibility": "inherited:domains.design",
+    "rules.design-memory-and-consistency": "inherited:domains.design",
+    "platforms": "default",
+    "skills": "default",
+    "agents.implementer-cloud": "derived:platforms"
+  }
+}

@@ -1,0 +1,941 @@
+{
+  "catalog_version": 1,
+  "config_version": 1,
+  "schema": {
+    "id": "https://jonathanporta.github.io/ai-rules/schemas/ai-rules.v1.schema.json",
+    "title": "ai-rules configuration, version 1",
+    "description": "Configuration for the ai-rules generator. Generated from generator/catalog.json; do not edit."
+  },
+  "config_order": [
+    "version",
+    "workflows",
+    "domains",
+    "rules",
+    "platforms",
+    "skills",
+    "agents"
+  ],
+  "rules": [
+    {
+      "id": "project-planning",
+      "number": "00",
+      "source": "rules/00-project-planning.md",
+      "section": "required",
+      "group": "core",
+      "selectable": false,
+      "invariant_reason": "Multi-feature work needs a shared phase plan; the rule only applies when that scope is present, so keeping it costs nothing elsewhere.",
+      "applicability": "Loads when the scope spans several features or workstreams. Single-feature work skips it.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/00-project-planning.md"
+      ],
+      "help": "Phased planning for projects that span multiple features.",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "workflow-overview",
+      "number": "01",
+      "source": "rules/01-workflow-overview.md",
+      "section": "required",
+      "group": "core",
+      "selectable": false,
+      "invariant_reason": "It defines who approves policy and who reviews implementation; every other rule and the publication boundary assume it.",
+      "applicability": "Always loads for authoring work.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/01-workflow-overview.md"
+      ],
+      "help": "End-to-end authoring process and the human-approval contract.",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "prd",
+      "number": "02",
+      "source": "rules/02-prd.md",
+      "section": "required",
+      "group": "core",
+      "selectable": false,
+      "invariant_reason": "Defines how a request becomes testable acceptance criteria before any code is written.",
+      "applicability": "Always loads for authoring work.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/02-prd.md"
+      ],
+      "help": "How to turn a request into a Product Requirements Document.",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "task-generation",
+      "number": "03",
+      "source": "rules/03-task-generation.md",
+      "section": "required",
+      "group": "core",
+      "selectable": false,
+      "invariant_reason": "Defines how acceptance criteria are traced to tasks; scope control depends on that traceability.",
+      "applicability": "Always loads for authoring work.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/03-task-generation.md"
+      ],
+      "help": "How to decompose a PRD or issue into traceable tasks.",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "validation-first",
+      "number": "04",
+      "source": "rules/04-validation-first.md",
+      "section": "required",
+      "group": "core",
+      "selectable": false,
+      "invariant_reason": "Observable proof of each task is a safety requirement, not a style choice.",
+      "applicability": "Always loads for authoring work.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/04-validation-first.md"
+      ],
+      "help": "Define how each task is validated before implementing it.",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "task-execution",
+      "number": "05",
+      "source": "rules/05-task-execution.md",
+      "section": "required",
+      "group": "core",
+      "selectable": false,
+      "invariant_reason": "Defines completion checks and blocker handling that independent review relies on.",
+      "applicability": "Always loads for authoring work.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/05-task-execution.md"
+      ],
+      "help": "How to implement tasks and verify them one at a time.",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "session-state",
+      "number": "06",
+      "source": "rules/06-session-state.md",
+      "section": "required",
+      "group": "core",
+      "selectable": false,
+      "invariant_reason": "Preserves human decisions across sessions so they are not re-made or lost.",
+      "applicability": "Always loads for authoring work.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/06-session-state.md"
+      ],
+      "help": "How to persist context across sessions.",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "command-surface",
+      "number": "07",
+      "source": "rules/07-command-surface.md",
+      "section": "required",
+      "group": "core",
+      "selectable": false,
+      "invariant_reason": "Keeps local and CI validation on the same commands so evidence is comparable.",
+      "applicability": "Always loads for authoring work.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/07-command-surface.md"
+      ],
+      "help": "Use the Makefile as the canonical command surface.",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "git-and-publication-boundaries",
+      "number": "09",
+      "source": "rules/09-git-and-publication-boundaries.md",
+      "section": "required",
+      "group": "core",
+      "selectable": false,
+      "invariant_reason": "It decides who may mutate a remote. No workflow or rule switch can grant or remove that authority.",
+      "applicability": "Always loads. It controls publication authority on every route, including edit-only and pull-request workflows.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/09-git-and-publication-boundaries.md"
+      ],
+      "help": "Remote mutation is local-only by default and allowed within explicit human authorization.",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "phase-gate-audits",
+      "number": "13",
+      "source": "rules/13-phase-gate-audits.md",
+      "section": "required",
+      "group": "core",
+      "selectable": false,
+      "invariant_reason": "Defines when verification happens and what evidence counts; reviewers rely on it to judge completion.",
+      "applicability": "Always loads for authoring work.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/13-phase-gate-audits.md"
+      ],
+      "help": "Verify at task completion, feature completion and genuine phase exits.",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "tdd-enforcement",
+      "number": "08",
+      "source": "rules/08-tdd-enforcement.md",
+      "section": "optional",
+      "group": "optional",
+      "selectable": true,
+      "default": false,
+      "invariant_reason": null,
+      "applicability": "Loads only when selected, for work whose validation includes automated tests.",
+      "requires": [
+        "validation-first"
+      ],
+      "conflicts": [],
+      "outputs": [
+        "rules/08-tdd-enforcement.md"
+      ],
+      "help": "Require red-then-green evidence for automated tests. Off by default. It extends the validation-first rule, which always applies.",
+      "example": "rules:\n  tdd-enforcement: true",
+      "cli": "--set rules.tdd-enforcement=true",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "branch-pr-commit-conventions",
+      "number": "10",
+      "source": "rules/10-branch-pr-commit-conventions.md",
+      "section": "optional",
+      "group": "optional",
+      "selectable": true,
+      "default": true,
+      "invariant_reason": null,
+      "applicability": "Loads when selected, whenever the work names branches, commits or pull requests.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/10-branch-pr-commit-conventions.md"
+      ],
+      "help": "Branch, pull request title and commit naming conventions. On by default. Turning it off changes naming conventions only; publication authority stays with the git and publication rule.",
+      "example": "rules:\n  branch-pr-commit-conventions: false",
+      "cli": "--set rules.branch-pr-commit-conventions=false",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "styleguide-overlays",
+      "number": "11",
+      "source": "rules/11-styleguide-overlays.md",
+      "section": "optional",
+      "group": "optional",
+      "selectable": true,
+      "default": false,
+      "invariant_reason": null,
+      "applicability": "Loads only when selected. Private styleguides are optional inputs and are never read from the package.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/11-styleguide-overlays.md"
+      ],
+      "help": "Optional private writing-style inputs loaded from .ai-local/. Off by default. The generator never reads or packages private contents.",
+      "example": "rules:\n  styleguide-overlays: true",
+      "cli": "--set rules.styleguide-overlays=true",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "human-copyable-outputs",
+      "number": "12",
+      "source": "rules/12-human-copyable-outputs.md",
+      "section": "optional",
+      "group": "optional",
+      "selectable": true,
+      "default": true,
+      "invariant_reason": null,
+      "applicability": "Loads when selected, whenever the agent produces paste-ready prose for a human.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/12-human-copyable-outputs.md"
+      ],
+      "help": "Write paste-ready prose to a temporary file and print a clipboard command for the human. On by default. Turning it off removes only that convenience.",
+      "example": "rules:\n  human-copyable-outputs: false",
+      "cli": "--set rules.human-copyable-outputs=false",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "design-principles",
+      "number": "30",
+      "source": "rules/design/30-design-principles.md",
+      "section": "domain",
+      "group": "design",
+      "selectable": true,
+      "default": {
+        "inherit": "domains.design"
+      },
+      "invariant_reason": null,
+      "applicability": "Loads only when the work includes user-facing UX, UI, flows, IA, screen specs, design systems or design critique.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/design/30-design-principles.md"
+      ],
+      "help": "Principles that make a product coherent, trustworthy and polished. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+      "example": "rules:\n  design-principles: true",
+      "cli": "--set rules.design-principles=true",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "ux-brief-and-intent",
+      "number": "31",
+      "source": "rules/design/31-ux-brief-and-intent.md",
+      "section": "domain",
+      "group": "design",
+      "selectable": true,
+      "default": {
+        "inherit": "domains.design"
+      },
+      "invariant_reason": null,
+      "applicability": "Loads only when the work includes user-facing UX, UI, flows, IA, screen specs, design systems or design critique.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/design/31-ux-brief-and-intent.md"
+      ],
+      "help": "Define the user, job, emotional goal and success criteria before screen work. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+      "example": "rules:\n  ux-brief-and-intent: true",
+      "cli": "--set rules.ux-brief-and-intent=true",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "information-architecture",
+      "number": "32",
+      "source": "rules/design/32-information-architecture.md",
+      "section": "domain",
+      "group": "design",
+      "selectable": true,
+      "default": {
+        "inherit": "domains.design"
+      },
+      "invariant_reason": null,
+      "applicability": "Loads only when the work includes user-facing UX, UI, flows, IA, screen specs, design systems or design critique.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/design/32-information-architecture.md"
+      ],
+      "help": "Organize navigation and content so it stays legible as it grows. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+      "example": "rules:\n  information-architecture: true",
+      "cli": "--set rules.information-architecture=true",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "user-journeys-and-state-inventory",
+      "number": "33",
+      "source": "rules/design/33-user-journeys-and-state-inventory.md",
+      "section": "domain",
+      "group": "design",
+      "selectable": true,
+      "default": {
+        "inherit": "domains.design"
+      },
+      "invariant_reason": null,
+      "applicability": "Loads only when the work includes user-facing UX, UI, flows, IA, screen specs, design systems or design critique.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/design/33-user-journeys-and-state-inventory.md"
+      ],
+      "help": "Enumerate flows and states before polishing screens. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+      "example": "rules:\n  user-journeys-and-state-inventory: true",
+      "cli": "--set rules.user-journeys-and-state-inventory=true",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "trust-feedback-and-confirmation",
+      "number": "34",
+      "source": "rules/design/34-trust-feedback-and-confirmation.md",
+      "section": "domain",
+      "group": "design",
+      "selectable": true,
+      "default": {
+        "inherit": "domains.design"
+      },
+      "invariant_reason": null,
+      "applicability": "Loads only when the work includes user-facing UX, UI, flows, IA, screen specs, design systems or design critique.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/design/34-trust-feedback-and-confirmation.md"
+      ],
+      "help": "Make system status visible and risky actions proportionate. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+      "example": "rules:\n  trust-feedback-and-confirmation: true",
+      "cli": "--set rules.trust-feedback-and-confirmation=true",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "visual-system-and-hierarchy",
+      "number": "35",
+      "source": "rules/design/35-visual-system-and-hierarchy.md",
+      "section": "domain",
+      "group": "design",
+      "selectable": true,
+      "default": {
+        "inherit": "domains.design"
+      },
+      "invariant_reason": null,
+      "applicability": "Loads only when the work includes user-facing UX, UI, flows, IA, screen specs, design systems or design critique.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/design/35-visual-system-and-hierarchy.md"
+      ],
+      "help": "Create emphasis, rhythm and visual coherence. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+      "example": "rules:\n  visual-system-and-hierarchy: true",
+      "cli": "--set rules.visual-system-and-hierarchy=true",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "screen-review-and-critique",
+      "number": "36",
+      "source": "rules/design/36-screen-review-and-critique.md",
+      "section": "domain",
+      "group": "design",
+      "selectable": true,
+      "default": {
+        "inherit": "domains.design"
+      },
+      "invariant_reason": null,
+      "applicability": "Loads only when the work includes user-facing UX, UI, flows, IA, screen specs, design systems or design critique.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/design/36-screen-review-and-critique.md"
+      ],
+      "help": "Evaluate screens with concrete review questions. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+      "example": "rules:\n  screen-review-and-critique: true",
+      "cli": "--set rules.screen-review-and-critique=true",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "accessibility-and-legibility",
+      "number": "37",
+      "source": "rules/design/37-accessibility-and-legibility.md",
+      "section": "domain",
+      "group": "design",
+      "selectable": true,
+      "default": {
+        "inherit": "domains.design"
+      },
+      "invariant_reason": null,
+      "applicability": "Loads only when the work includes user-facing UX, UI, flows, IA, screen specs, design systems or design critique.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/design/37-accessibility-and-legibility.md"
+      ],
+      "help": "Keep the interface usable, readable and robust. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+      "example": "rules:\n  accessibility-and-legibility: true",
+      "cli": "--set rules.accessibility-and-legibility=true",
+      "deprecated": null,
+      "id_pinned": false
+    },
+    {
+      "id": "design-memory-and-consistency",
+      "number": "38",
+      "source": "rules/design/38-design-memory-and-consistency.md",
+      "section": "domain",
+      "group": "design",
+      "selectable": true,
+      "default": {
+        "inherit": "domains.design"
+      },
+      "invariant_reason": null,
+      "applicability": "Loads only when the work includes user-facing UX, UI, flows, IA, screen specs, design systems or design critique.",
+      "requires": [],
+      "conflicts": [],
+      "outputs": [
+        "rules/design/38-design-memory-and-consistency.md"
+      ],
+      "help": "Preserve recurring patterns and decisions over time. Inherits domains.design unless set explicitly; an explicit true selects just this rule when the group is off.",
+      "example": "rules:\n  design-memory-and-consistency: true",
+      "cli": "--set rules.design-memory-and-consistency=true",
+      "deprecated": null,
+      "id_pinned": false
+    }
+  ],
+  "settings": [
+    {
+      "key": "version",
+      "type": "integer",
+      "values": [
+        1
+      ],
+      "default": 1,
+      "required_in_file": true,
+      "applicability": "Every config file. With no file, version 1 applies.",
+      "effect": {
+        "1": "Selects the version 1 schema and its defaults. A file containing only this key selects every default."
+      },
+      "help": "Schema version of the ai-rules config. It is independent of the release tag.",
+      "example": "version: 1",
+      "cli": "--set version=1",
+      "requires": [],
+      "conflicts": [],
+      "deprecated": null
+    },
+    {
+      "key": "workflows.shared-local",
+      "type": "enum",
+      "values": [
+        "standard",
+        "edit-only"
+      ],
+      "default": "standard",
+      "required_in_file": false,
+      "applicability": "Work in the active checkout that is shared with a person or a sync tool.",
+      "effect": {
+        "standard": "Keep the existing authoring workflow.",
+        "edit-only": "Edit only the requested files in place and stop. No task or session files, staging, commits, branch changes, stash, pull, push or pull request."
+      },
+      "help": "How agents deliver changes in a checkout shared with a person or sync tool. Rule 09 still controls publication authority; this setting never grants it.",
+      "example": "workflows:\n  shared-local: edit-only",
+      "cli": "--set workflows.shared-local=edit-only",
+      "requires": [],
+      "conflicts": [],
+      "deprecated": null
+    },
+    {
+      "key": "workflows.remote-github",
+      "type": "enum",
+      "values": [
+        "standard",
+        "pull-request"
+      ],
+      "default": "standard",
+      "required_in_file": false,
+      "applicability": "Work through a GitHub connector or on behalf of a remote task, including a runner with an isolated clone.",
+      "effect": {
+        "standard": "Keep the existing authoring workflow.",
+        "pull-request": "Deliver the requested diff on a task branch through a new or existing pull request. No direct default-branch write or merge; draft-only restrictions are honored."
+      },
+      "help": "How agents deliver changes when working remotely through GitHub. Rule 09 still controls publication authority; this setting never grants it.",
+      "example": "workflows:\n  remote-github: pull-request",
+      "cli": "--set workflows.remote-github=pull-request",
+      "requires": [],
+      "conflicts": [],
+      "deprecated": null
+    },
+    {
+      "key": "domains.design",
+      "type": "boolean",
+      "values": [
+        true,
+        false
+      ],
+      "default": true,
+      "required_in_file": false,
+      "applicability": "Default selection for the design rules 30 to 38. Selected design rules still load only on applicable work.",
+      "effect": {
+        "true": "Design rules are selected unless an individual rules.<id> override turns one off.",
+        "false": "Design rules and the design templates and examples are omitted unless an individual rules.<id> override selects one."
+      },
+      "help": "Default selection for every design rule (30 to 38).",
+      "example": "domains:\n  design: false",
+      "cli": "--set domains.design=false",
+      "requires": [],
+      "conflicts": [],
+      "deprecated": null
+    },
+    {
+      "key": "platforms",
+      "type": "list",
+      "values": [
+        "claude",
+        "copilot",
+        "cursor",
+        "windsurf",
+        "amp"
+      ],
+      "default": [
+        "claude",
+        "copilot"
+      ],
+      "required_in_file": false,
+      "applicability": "Selects which platform instruction files are generated. An empty list generates portable instructions only.",
+      "effect": {
+        "claude": "Generate CLAUDE.md.",
+        "copilot": "Generate .github/copilot-instructions.md and, unless opted out, the native cloud agent.",
+        "cursor": "Generate .cursor/rules/ai-rules.mdc.",
+        "windsurf": "Generate .windsurf/rules/ai-rules.md.",
+        "amp": "Generate the shared root AGENTS.md block."
+      },
+      "help": "Unique list of platforms to generate. Replaces the default list; an empty list means portable instructions only.",
+      "example": "platforms:\n  - cursor\n  - amp",
+      "cli": "--set 'platforms=[\"cursor\",\"amp\"]'",
+      "requires": [],
+      "conflicts": [],
+      "deprecated": null
+    },
+    {
+      "key": "skills",
+      "type": "boolean",
+      "values": [
+        true,
+        false
+      ],
+      "default": true,
+      "required_in_file": false,
+      "applicability": "Applies to every selected platform.",
+      "effect": {
+        "true": "Include selected skill packages and the discovery links or references.",
+        "false": "Omit skill packages and their links. The underlying rules stay intact."
+      },
+      "help": "Include skill packages and their discovery links or references.",
+      "example": "skills: false",
+      "cli": "--set skills=false",
+      "requires": [],
+      "conflicts": [],
+      "deprecated": null
+    },
+    {
+      "key": "agents.implementer-cloud",
+      "type": "boolean",
+      "values": [
+        true,
+        false
+      ],
+      "default": {
+        "contains": {
+          "key": "platforms",
+          "value": "copilot"
+        }
+      },
+      "required_in_file": false,
+      "applicability": "Only meaningful when the copilot platform is selected.",
+      "effect": {
+        "true": "Wire the native Copilot cloud implementer agent.",
+        "false": "Skip native Copilot agent wiring. Portable role prompts remain available."
+      },
+      "help": "Native Copilot cloud agent wiring. Defaults on when copilot is selected. An explicit true without copilot is a configuration error.",
+      "example": "agents:\n  implementer-cloud: false",
+      "cli": "--set agents.implementer-cloud=false",
+      "requires": [
+        {
+          "when": {
+            "key": "agents.implementer-cloud",
+            "equals": true
+          },
+          "then": {
+            "key": "platforms",
+            "contains": "copilot"
+          },
+          "message": "agents.implementer-cloud=true requires platforms to contain copilot."
+        }
+      ],
+      "conflicts": [],
+      "deprecated": null
+    }
+  ],
+  "assets": {
+    "agents": [
+      {
+        "id": "role-implementer",
+        "sources": [
+          "agents/implementer.md",
+          ".github/agents/implementer.md"
+        ],
+        "help": "Role prompt for the implementing agent. The .github/agents entry is a link to it for native discovery.",
+        "depends_on": {
+          "rules": [],
+          "settings": {}
+        }
+      },
+      {
+        "id": "role-planner",
+        "sources": [
+          "agents/planner.md",
+          ".github/agents/planner.md"
+        ],
+        "help": "Role prompt for the planning agent. The .github/agents entry is a link to it for native discovery.",
+        "depends_on": {
+          "rules": [],
+          "settings": {}
+        }
+      },
+      {
+        "id": "role-python-sec31",
+        "sources": [
+          "agents/python-sec31.md",
+          ".github/agents/python-sec31.md"
+        ],
+        "help": "Role prompt for Python security review. The .github/agents entry is a link to it for native discovery.",
+        "depends_on": {
+          "rules": [],
+          "settings": {}
+        }
+      },
+      {
+        "id": "role-reviewer",
+        "sources": [
+          "agents/reviewer.md",
+          ".github/agents/reviewer.md"
+        ],
+        "help": "Role prompt for the review-only route. The .github/agents entry is a link to it for native discovery.",
+        "depends_on": {
+          "rules": [
+            "git-and-publication-boundaries"
+          ],
+          "settings": {}
+        }
+      },
+      {
+        "id": "role-validator",
+        "sources": [
+          "agents/validator.md",
+          ".github/agents/validator.md"
+        ],
+        "help": "Role prompt for the validating agent. The .github/agents entry is a link to it for native discovery.",
+        "depends_on": {
+          "rules": [],
+          "settings": {}
+        }
+      },
+      {
+        "id": "agent-implementer-cloud",
+        "sources": [
+          ".github/agents/implementer-cloud.agent.md"
+        ],
+        "help": "Native Copilot cloud implementer agent, wired only for the copilot platform.",
+        "depends_on": {
+          "rules": [],
+          "settings": {
+            "agents.implementer-cloud": true
+          }
+        }
+      }
+    ],
+    "skills": [
+      {
+        "id": "skill-prd-authoring",
+        "sources": [
+          "skills/prd-authoring/"
+        ],
+        "help": "Skill package for writing PRDs.",
+        "depends_on": {
+          "rules": [
+            "prd"
+          ],
+          "settings": {
+            "skills": true
+          }
+        }
+      }
+    ],
+    "templates": [
+      {
+        "id": "template-prd",
+        "sources": [
+          "templates/prd.md"
+        ],
+        "help": "PRD template.",
+        "depends_on": {
+          "rules": [
+            "prd"
+          ],
+          "settings": {}
+        }
+      },
+      {
+        "id": "template-tasks",
+        "sources": [
+          "templates/tasks.md"
+        ],
+        "help": "Task list template.",
+        "depends_on": {
+          "rules": [
+            "task-generation"
+          ],
+          "settings": {}
+        }
+      },
+      {
+        "id": "template-project-plan",
+        "sources": [
+          "templates/project-plan.md"
+        ],
+        "help": "Project plan template.",
+        "depends_on": {
+          "rules": [
+            "project-planning"
+          ],
+          "settings": {}
+        }
+      },
+      {
+        "id": "template-session-state",
+        "sources": [
+          "templates/session-state.md"
+        ],
+        "help": "Session state template.",
+        "depends_on": {
+          "rules": [
+            "session-state"
+          ],
+          "settings": {}
+        }
+      },
+      {
+        "id": "template-design",
+        "sources": [
+          "templates/design/"
+        ],
+        "help": "Design brief, spec, inventory and review templates.",
+        "depends_on": {
+          "rules": [],
+          "settings": {}
+        },
+        "group": "design"
+      },
+      {
+        "id": "template-styleguides",
+        "sources": [
+          "templates/styleguides/"
+        ],
+        "help": "Example styleguide overlays and the registry example.",
+        "depends_on": {
+          "rules": [
+            "styleguide-overlays"
+          ],
+          "settings": {}
+        },
+        "group": "optional"
+      },
+      {
+        "id": "examples-design",
+        "sources": [
+          "examples/sample-design-review.md",
+          "examples/sample-state-inventory.md",
+          "examples/sample-ux-brief.md"
+        ],
+        "help": "Design samples.",
+        "depends_on": {
+          "rules": [],
+          "settings": {}
+        },
+        "group": "design"
+      }
+    ],
+    "scripts": [
+      {
+        "id": "script-tdd-check",
+        "sources": [
+          "scripts/tdd-check.sh"
+        ],
+        "help": "Optional helper script that rule 08 names for checking test-then-implementation commit order.",
+        "depends_on": {
+          "rules": [
+            "tdd-enforcement"
+          ],
+          "settings": {}
+        },
+        "group": "optional"
+      }
+    ],
+    "platforms": [
+      {
+        "id": "platform-claude",
+        "name": "claude",
+        "destination": "CLAUDE.md",
+        "legacy_template": "templates/platform-stubs/claude.md",
+        "skills": {
+          "mode": "symlink-dir",
+          "target_dir": ".claude/skills"
+        },
+        "native_agents": [],
+        "help": "Platform wiring for claude."
+      },
+      {
+        "id": "platform-cursor",
+        "name": "cursor",
+        "destination": ".cursor/rules/ai-rules.mdc",
+        "legacy_template": "templates/platform-stubs/cursor.mdc",
+        "skills": {
+          "mode": "reference",
+          "target_dir": null
+        },
+        "native_agents": [],
+        "help": "Platform wiring for cursor."
+      },
+      {
+        "id": "platform-windsurf",
+        "name": "windsurf",
+        "destination": ".windsurf/rules/ai-rules.md",
+        "legacy_template": "templates/platform-stubs/windsurf.md",
+        "skills": {
+          "mode": "symlink-dir",
+          "target_dir": ".windsurf/skills"
+        },
+        "native_agents": [],
+        "help": "Platform wiring for windsurf."
+      },
+      {
+        "id": "platform-copilot",
+        "name": "copilot",
+        "destination": ".github/copilot-instructions.md",
+        "legacy_template": "templates/platform-stubs/copilot.md",
+        "skills": {
+          "mode": "symlink-dir",
+          "target_dir": ".github/skills"
+        },
+        "native_agents": [
+          {
+            "asset": "agent-implementer-cloud",
+            "target": ".github/agents/implementer-cloud.agent.md",
+            "link_target": "../../.ai-rules/.github/agents/implementer-cloud.agent.md",
+            "requires_setting": "agents.implementer-cloud"
+          }
+        ],
+        "help": "Platform wiring for copilot."
+      },
+      {
+        "id": "platform-amp",
+        "name": "amp",
+        "destination": "AGENTS.md",
+        "legacy_template": "templates/platform-stubs/amp.md",
+        "skills": {
+          "mode": "reference",
+          "target_dir": null
+        },
+        "native_agents": [],
+        "help": "Platform wiring for amp."
+      }
+    ]
+  }
+}

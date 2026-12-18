@@ -1,0 +1,5 @@
+version: 1
+domains:
+  design: false
+rules:
+  accessibility-and-legibility: true

@@ -1,0 +1,3 @@
+version: 1
+workflows:
+  shared-local: edit_only

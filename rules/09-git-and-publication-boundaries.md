@@ -134,7 +134,11 @@ review and required acceptance evidence remain in force.
 
 - `rules/07-command-surface.md` defines how project commands are invoked; this
   rule defines whether publication-class actions are authorized.
+<!-- ai-rules:when key="rules.branch-pr-commit-conventions" -->
 - `rules/10-branch-pr-commit-conventions.md`, when enabled, defines naming and
   merge conventions; it does not grant publication authority.
+<!-- ai-rules:end -->
+<!-- ai-rules:when key="rules.human-copyable-outputs" -->
 - `rules/12-human-copyable-outputs.md`, when enabled, governs draft-only and
   paste-ready outputs; it does not revoke authorization granted here.
+<!-- ai-rules:end -->

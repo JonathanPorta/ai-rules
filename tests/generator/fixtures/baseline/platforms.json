@@ -1,0 +1,87 @@
+{
+  "default_platforms": "claude,copilot",
+  "native_agents": [
+    {
+      "link_target": "../../.ai-rules/.github/agents/implementer-cloud.agent.md",
+      "platform": "copilot",
+      "source": ".github/agents/implementer-cloud.agent.md",
+      "target": ".github/agents/implementer-cloud.agent.md"
+    }
+  ],
+  "platforms": [
+    {
+      "description": "Claude Code (root CLAUDE.md with @import)",
+      "destination": "CLAUDE.md",
+      "name": "claude",
+      "template": "claude.md",
+      "template_sha256": "6fcb098096b46b3bdbe85331ef0a457a5225e174372d8ce8261a814631167923",
+      "template_text": "<!-- ai-rules-reference -->\n@.ai-rules/AGENTS.md\n\n<!-- Project-specific Claude Code instructions below this line -->\n"
+    },
+    {
+      "description": "Cursor (.cursor/rules/*.mdc with MDC frontmatter)",
+      "destination": ".cursor/rules/ai-rules.mdc",
+      "name": "cursor",
+      "template": "cursor.mdc",
+      "template_sha256": "fee3c87509a5e8ef17b2b0d5c36a8a68fe81cf57abf8cacd2d88e239b6cc4fba",
+      "template_text": "---\ndescription: Project AI development rules (see .ai-rules/AGENTS.md)\nalwaysApply: true\n---\n<!-- ai-rules-reference -->\n\nFollow the AI development rules defined in `.ai-rules/AGENTS.md` and all\nreferenced rule files in `.ai-rules/rules/` before beginning any feature work.\n\nTriggerable workflow skills live in `.ai-rules/skills/`. Cursor does not\nauto-discover skill folders; invoke a skill by reading its `SKILL.md` when\nthe trigger condition described in its frontmatter applies.\n\n<!-- Project-specific Cursor rules below this line -->\n"
+    },
+    {
+      "description": "Windsurf (.windsurf/rules/*.md with YAML frontmatter)",
+      "destination": ".windsurf/rules/ai-rules.md",
+      "name": "windsurf",
+      "template": "windsurf.md",
+      "template_sha256": "632747f095704501053cf17a6318ed59d478e920f287c40f922996d081dcc80d",
+      "template_text": "---\ntrigger: always_on\ndescription: Project AI development rules (see .ai-rules/AGENTS.md)\n---\n<!-- ai-rules-reference -->\n\nFollow the AI development rules defined in `.ai-rules/AGENTS.md` and all\nreferenced rule files in `.ai-rules/rules/` before beginning any feature work.\n\n<!-- Project-specific Windsurf rules below this line -->\n"
+    },
+    {
+      "description": "GitHub Copilot (.github/copilot-instructions.md)",
+      "destination": ".github/copilot-instructions.md",
+      "name": "copilot",
+      "template": "copilot.md",
+      "template_sha256": "84ecc06bb4910fb5f906fc4d2197c6f1084f88718ab260479cc409112660c89d",
+      "template_text": "<!-- ai-rules-reference -->\n## AI Development Rules\n\nFollow the AI development rules defined in `.ai-rules/AGENTS.md` and all\nreferenced rule files in `.ai-rules/rules/` before beginning any feature work.\n\n<!-- Project-specific Copilot instructions below this line -->\n"
+    },
+    {
+      "description": "Amp (root AGENTS.md)",
+      "destination": "AGENTS.md",
+      "name": "amp",
+      "template": "amp.md",
+      "template_sha256": "3df2c0877178f847db5fc4e7bd2462c4ee1d83b1ff3bf7ce29f02b934d883c7f",
+      "template_text": "<!-- ai-rules-reference -->\n# AI Development Rules\n\nFollow the AI development rules defined in `.ai-rules/AGENTS.md` and all\nreferenced rule files in `.ai-rules/rules/` before beginning any feature work.\n\nTriggerable workflow skills live in `.ai-rules/skills/`. Amp does not\nauto-discover skill folders; invoke a skill by reading its `SKILL.md` when\nthe trigger condition described in its frontmatter applies.\n\n<!-- Project-specific Amp instructions below this line -->\n"
+    }
+  ],
+  "skills_wiring": [
+    {
+      "mode": "symlink-dir",
+      "platform": "claude",
+      "skills_dir": ".claude/skills"
+    },
+    {
+      "mode": "symlink-dir",
+      "platform": "windsurf",
+      "skills_dir": ".windsurf/skills"
+    },
+    {
+      "mode": "symlink-dir",
+      "platform": "copilot",
+      "skills_dir": ".github/skills"
+    },
+    {
+      "mode": "reference",
+      "platform": "cursor",
+      "skills_dir": ""
+    },
+    {
+      "mode": "reference",
+      "platform": "amp",
+      "skills_dir": ""
+    }
+  ],
+  "template_files": [
+    "amp.md",
+    "claude.md",
+    "copilot.md",
+    "cursor.mdc",
+    "windsurf.md"
+  ]
+}

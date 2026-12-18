@@ -1,0 +1,28 @@
+{
+  "description": "Regular expressions that match an instruction to perform a workflow step. check_route_boundaries rejects them in routes that must not mandate the step. Sentences that start with a negation, and sentences under a Prohibited heading, are ignored.",
+  "negation_prefix": "^(do not|don't|never|no|not|without|must not|cannot|can't|nothing|avoid|neither)\\b",
+  "prohibition_heading": "prohibit|do not|never|must not",
+  "edit-only": [
+    "\\bcreate (the|a|an|one) (per-parent-task |new |local |git )?commits?\\b",
+    "\\bcommit (after|before|each|every|when|the|your|all|these|this|it|them)\\b",
+    "\\bmake (the|a) commit\\b",
+    "\\bgit (add|commit|checkout|switch|stash|pull|push|merge|rebase|reset)\\b",
+    "\\b(open|create|submit|raise|file) (the|a|an|one|new) (new )?(pull request|PR)\\b",
+    "\\b(create|switch to|check ?out) (the|a|an|new) (new |task |feature )?branch\\b",
+    "\\b(create|write|add|update|maintain) (the |a |an )?(task|tasks|prd|session[- ]state|session|workflow|planning) (files?|list)\\b",
+    "tasks/tasks-",
+    "tasks/prd-",
+    "session-state-",
+    "\\bpush (the|your|a) (branch|changes|commits?)\\b"
+  ],
+  "pull-request": [
+    "\\bmerge (the|a|this) (pull request|PR)\\b",
+    "\\b(push|commit|write) (directly )?to (the )?(default branch|main|master)\\b",
+    "\\bforce[- ]push\\b",
+    "\\b(create|write|add|update|commit|maintain) (the |a |an )?(task|tasks|prd|session[- ]state|session|workflow|planning) (files?|list)\\b",
+    "tasks/tasks-",
+    "tasks/prd-",
+    "session-state-"
+  ],
+  "negation_words": "\\b(do not|don't|never|not|no|without|cannot|can't|nothing|avoid|neither)\\b"
+}

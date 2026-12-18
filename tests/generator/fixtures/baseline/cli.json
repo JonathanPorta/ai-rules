@@ -1,0 +1,143 @@
+{
+  "install --bogus": {
+    "exit_code": 1,
+    "stderr": "[ai-rules] Unknown option: --bogus\n",
+    "stdout": "Usage: install.sh [OPTIONS]\n\nInstall or update ai-rules in the current repository via git subtree.\nWith no options: install ai-rules if .ai-rules/ is absent, otherwise update\nit to the latest release, then ensure .ai-local/ is gitignored.\n\nOptions:\n  --check      Print a read-only status report — upstream identity, the\n               installed version, and drift versus the latest release — then\n               exit. Makes no git or filesystem changes and works whether or\n               not ai-rules is installed.\n  --dry-run    Preview the planned action without changing anything. Runs the\n               read-only checks (preflight, latest-release lookup, version\n               comparison) and prints the git subtree command and .gitignore\n               change it would make — but performs neither.\n  -h, --help   Show this help message and exit.\n\nIdentity is resolved from these environment variables, falling back to the\nvalues stamped into this script:\n  AI_RULES_HOST    (default: github.com)\n  AI_RULES_OWNER   (default: JonathanPorta)\n  AI_RULES_REPO    (default: ai-rules)\n\nExamples:\n  install.sh                          # install or update to latest\n  install.sh --check                  # report status without changing anything\n  install.sh --dry-run                # preview without changing anything\n  curl -fsSL <raw-url>/install.sh | bash -s -- --dry-run\n"
+  },
+  "install --check (no repo)": {
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "ai-rules status:\n  upstream:           github.com/JonathanPorta/ai-rules\n  installed at:       not installed\n  origin matches:     N/A\n  latest available:   v9.9.9\n  status:             not installed\n  to update:          N/A\n"
+  },
+  "install --help": {
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "Usage: install.sh [OPTIONS]\n\nInstall or update ai-rules in the current repository via git subtree.\nWith no options: install ai-rules if .ai-rules/ is absent, otherwise update\nit to the latest release, then ensure .ai-local/ is gitignored.\n\nOptions:\n  --check      Print a read-only status report — upstream identity, the\n               installed version, and drift versus the latest release — then\n               exit. Makes no git or filesystem changes and works whether or\n               not ai-rules is installed.\n  --dry-run    Preview the planned action without changing anything. Runs the\n               read-only checks (preflight, latest-release lookup, version\n               comparison) and prints the git subtree command and .gitignore\n               change it would make — but performs neither.\n  -h, --help   Show this help message and exit.\n\nIdentity is resolved from these environment variables, falling back to the\nvalues stamped into this script:\n  AI_RULES_HOST    (default: github.com)\n  AI_RULES_OWNER   (default: JonathanPorta)\n  AI_RULES_REPO    (default: ai-rules)\n\nExamples:\n  install.sh                          # install or update to latest\n  install.sh --check                  # report status without changing anything\n  install.sh --dry-run                # preview without changing anything\n  curl -fsSL <raw-url>/install.sh | bash -s -- --dry-run\n"
+  },
+  "setup --bogus": {
+    "exit_code": 1,
+    "stderr": "Unknown option: --bogus\n",
+    "stdout": "Usage: setup.sh [OPTIONS]\n\nGenerate platform-specific config stubs that reference .ai-rules/.\n\nOptions:\n  --platforms <list>   Comma-separated platforms, e.g. claude,copilot,cursor.\n                       Use 'all' for every supported platform, or run --list\n                       to see the full set. Defaults to: claude,copilot.\n  --list               List supported platforms and exit.\n  --check              Validate existing stubs and native agent wiring against\n                       this ai-rules version, without writing anything.\n                       Stub states: matches template / EXTENDED / MODIFIED /\n                       missing / NOT OURS. Native-agent states: linked / copied /\n                       DRIFT / missing / NOT OURS. With no --platforms, --check\n                       inspects ALL supported platforms (not the\n                       claude,copilot default used by a normal run).\n  --dry-run            Show what would happen without writing files.\n  --force              Overwrite or retarget managed stubs, skill links, and\n                       native agent targets. Use when you intentionally want to\n                       replace a drifted or foreign target.\n  --no-skills          Skip per-platform skills wiring (default: enabled\n                       for native-skills platforms — Claude Code, Windsurf,\n                       and Copilot). Cursor and Amp are reference-only and\n                       are unaffected by this flag.\n  -h, --help           Show this help message.\n\nExamples:\n  setup.sh                                   # defaults to claude,copilot\n  setup.sh --platforms claude,copilot,cursor\n  setup.sh --platforms all\n  setup.sh --platforms cursor --force        # rewrite Cursor stub\n  setup.sh --list\n  setup.sh --check                           # validate all integrations\n  setup.sh --check --platforms copilot       # validate Copilot only\n"
+  },
+  "setup --check after defaults": {
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "Checking platform stubs against ai-rules v0.13.7 templates:\n  claude     CLAUDE.md                            present, matches template\n  cursor     .cursor/rules/ai-rules.mdc           missing\n  windsurf   .windsurf/rules/ai-rules.md          missing\n  copilot    .github/copilot-instructions.md      present, matches template\n             .github/agents/implementer-cloud.agent.md present, linked\n  amp        AGENTS.md                            missing\n\nSummary: 5 checked, 2 in sync, 0 extended, 0 modified, 3 missing, 0 not-ours.\nNative agents: 1 checked, 1 in sync, 0 drifted, 0 missing, 0 not-ours.\n"
+  },
+  "setup --help": {
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "Usage: setup.sh [OPTIONS]\n\nGenerate platform-specific config stubs that reference .ai-rules/.\n\nOptions:\n  --platforms <list>   Comma-separated platforms, e.g. claude,copilot,cursor.\n                       Use 'all' for every supported platform, or run --list\n                       to see the full set. Defaults to: claude,copilot.\n  --list               List supported platforms and exit.\n  --check              Validate existing stubs and native agent wiring against\n                       this ai-rules version, without writing anything.\n                       Stub states: matches template / EXTENDED / MODIFIED /\n                       missing / NOT OURS. Native-agent states: linked / copied /\n                       DRIFT / missing / NOT OURS. With no --platforms, --check\n                       inspects ALL supported platforms (not the\n                       claude,copilot default used by a normal run).\n  --dry-run            Show what would happen without writing files.\n  --force              Overwrite or retarget managed stubs, skill links, and\n                       native agent targets. Use when you intentionally want to\n                       replace a drifted or foreign target.\n  --no-skills          Skip per-platform skills wiring (default: enabled\n                       for native-skills platforms — Claude Code, Windsurf,\n                       and Copilot). Cursor and Amp are reference-only and\n                       are unaffected by this flag.\n  -h, --help           Show this help message.\n\nExamples:\n  setup.sh                                   # defaults to claude,copilot\n  setup.sh --platforms claude,copilot,cursor\n  setup.sh --platforms all\n  setup.sh --platforms cursor --force        # rewrite Cursor stub\n  setup.sh --list\n  setup.sh --check                           # validate all integrations\n  setup.sh --check --platforms copilot       # validate Copilot only\n"
+  },
+  "setup --list": {
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "Supported platforms:\n  claude     - Claude Code (root CLAUDE.md with @import)\n               skills: native at .claude/skills/\n  cursor     - Cursor (.cursor/rules/*.mdc with MDC frontmatter)\n               skills: reference only (stub points at .ai-rules/skills/)\n  windsurf   - Windsurf (.windsurf/rules/*.md with YAML frontmatter)\n               skills: native at .windsurf/skills/\n  copilot    - GitHub Copilot (.github/copilot-instructions.md)\n               skills: native at .github/skills/\n               agents: implementer-cloud.agent.md\n  amp        - Amp (root AGENTS.md)\n               skills: reference only (stub points at .ai-rules/skills/)\n"
+  },
+  "setup defaults": {
+    "created": [
+      {
+        "kind": "symlink",
+        "path": ".claude/skills/prd-authoring",
+        "target": "../../.ai-rules/skills/prd-authoring"
+      },
+      {
+        "kind": "symlink",
+        "path": ".github/agents/implementer-cloud.agent.md",
+        "target": "../../.ai-rules/.github/agents/implementer-cloud.agent.md"
+      },
+      {
+        "kind": "file",
+        "path": ".github/copilot-instructions.md",
+        "sha256": "84ecc06bb4910fb5f906fc4d2197c6f1084f88718ab260479cc409112660c89d"
+      },
+      {
+        "kind": "symlink",
+        "path": ".github/skills/prd-authoring",
+        "target": "../../.ai-rules/skills/prd-authoring"
+      },
+      {
+        "kind": "file",
+        "path": "CLAUDE.md",
+        "sha256": "6fcb098096b46b3bdbe85331ef0a457a5225e174372d8ce8261a814631167923"
+      }
+    ],
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "No --platforms specified; defaulting to: claude,copilot\n(Run --list for all supported platforms, or --help for usage.)\n\nSetting up ai-rules platform stubs...\n\nclaude:\n  [create] CLAUDE.md\n  [link]   .claude/skills/prd-authoring -> ../../.ai-rules/skills/prd-authoring\n\ncopilot:\n  [create] .github/copilot-instructions.md\n  [link]   .github/skills/prd-authoring -> ../../.ai-rules/skills/prd-authoring\n  [link]   .github/agents/implementer-cloud.agent.md -> ../../.ai-rules/.github/agents/implementer-cloud.agent.md\n\nSummary: 5 created, 0 updated, 0 skipped, 0 warnings.\nDone. Review the generated files and commit them to your project.\n"
+  },
+  "setup no skills": {
+    "created": [
+      {
+        "kind": "symlink",
+        "path": ".github/agents/implementer-cloud.agent.md",
+        "target": "../../.ai-rules/.github/agents/implementer-cloud.agent.md"
+      },
+      {
+        "kind": "file",
+        "path": ".github/copilot-instructions.md",
+        "sha256": "84ecc06bb4910fb5f906fc4d2197c6f1084f88718ab260479cc409112660c89d"
+      },
+      {
+        "kind": "file",
+        "path": "CLAUDE.md",
+        "sha256": "6fcb098096b46b3bdbe85331ef0a457a5225e174372d8ce8261a814631167923"
+      }
+    ],
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "No --platforms specified; defaulting to: claude,copilot\n(Run --list for all supported platforms, or --help for usage.)\n\nSetting up ai-rules platform stubs...\n\nclaude:\n  [create] CLAUDE.md\n\ncopilot:\n  [create] .github/copilot-instructions.md\n  [link]   .github/agents/implementer-cloud.agent.md -> ../../.ai-rules/.github/agents/implementer-cloud.agent.md\n\nSummary: 3 created, 0 updated, 0 skipped, 0 warnings.\nDone. Review the generated files and commit them to your project.\n"
+  },
+  "setup platforms all": {
+    "created": [
+      {
+        "kind": "symlink",
+        "path": ".claude/skills/prd-authoring",
+        "target": "../../.ai-rules/skills/prd-authoring"
+      },
+      {
+        "kind": "file",
+        "path": ".cursor/rules/ai-rules.mdc",
+        "sha256": "fee3c87509a5e8ef17b2b0d5c36a8a68fe81cf57abf8cacd2d88e239b6cc4fba"
+      },
+      {
+        "kind": "symlink",
+        "path": ".github/agents/implementer-cloud.agent.md",
+        "target": "../../.ai-rules/.github/agents/implementer-cloud.agent.md"
+      },
+      {
+        "kind": "file",
+        "path": ".github/copilot-instructions.md",
+        "sha256": "84ecc06bb4910fb5f906fc4d2197c6f1084f88718ab260479cc409112660c89d"
+      },
+      {
+        "kind": "symlink",
+        "path": ".github/skills/prd-authoring",
+        "target": "../../.ai-rules/skills/prd-authoring"
+      },
+      {
+        "kind": "file",
+        "path": ".windsurf/rules/ai-rules.md",
+        "sha256": "632747f095704501053cf17a6318ed59d478e920f287c40f922996d081dcc80d"
+      },
+      {
+        "kind": "symlink",
+        "path": ".windsurf/skills/prd-authoring",
+        "target": "../../.ai-rules/skills/prd-authoring"
+      },
+      {
+        "kind": "file",
+        "path": "AGENTS.md",
+        "sha256": "3df2c0877178f847db5fc4e7bd2462c4ee1d83b1ff3bf7ce29f02b934d883c7f"
+      },
+      {
+        "kind": "file",
+        "path": "CLAUDE.md",
+        "sha256": "6fcb098096b46b3bdbe85331ef0a457a5225e174372d8ce8261a814631167923"
+      }
+    ],
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "Setting up ai-rules platform stubs...\n\nclaude:\n  [create] CLAUDE.md\n  [link]   .claude/skills/prd-authoring -> ../../.ai-rules/skills/prd-authoring\n\ncursor:\n  [create] .cursor/rules/ai-rules.mdc\n\nwindsurf:\n  [create] .windsurf/rules/ai-rules.md\n  [link]   .windsurf/skills/prd-authoring -> ../../.ai-rules/skills/prd-authoring\n\ncopilot:\n  [create] .github/copilot-instructions.md\n  [link]   .github/skills/prd-authoring -> ../../.ai-rules/skills/prd-authoring\n  [link]   .github/agents/implementer-cloud.agent.md -> ../../.ai-rules/.github/agents/implementer-cloud.agent.md\n\namp:\n  [create] AGENTS.md\n\nSummary: 9 created, 0 updated, 0 skipped, 0 warnings.\nDone. Review the generated files and commit them to your project.\n"
+  }
+}

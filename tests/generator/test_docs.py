@@ -1,0 +1,323 @@
+"""Documentation build and check: detection classes (a) to (h), vault page, page structure."""
+
+from __future__ import annotations
+
+import copy
+import html
+import json
+import re
+import shutil
+import tempfile
+import unittest
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import Callable, Dict, List
+
+from ai_rules_generator.catalog import Catalog, load_catalog
+from ai_rules_generator.configio import parse_config_text
+from ai_rules_generator.docs import (
+    GENERATED_DIR,
+    SCHEMA_SITE_PATH,
+    build_site,
+    check_site,
+    entry_text,
+    outbound_links,
+    read_site,
+    site_files,
+)
+from ai_rules_generator.render import render
+from ai_rules_generator.resolve import resolve
+
+ROOT = Path(__file__).resolve().parents[2]
+
+SETTINGS = "settings/index.html"
+
+
+def edit(files: Dict[str, bytes], rel: str, fn: Callable[[str], str]) -> Dict[str, bytes]:
+    out = dict(files)
+    before = out[rel].decode("utf-8")
+    after = fn(before)
+    assert after != before, "mutation changed nothing in %s" % rel
+    out[rel] = after.encode("utf-8")
+    return out
+
+
+def section_edit(key_anchor: str, fn: Callable[[str], str]) -> Callable[[str], str]:
+    pattern = re.compile(r'<section class="setting" id="%s".*?</section>' % re.escape(key_anchor), re.S)
+
+    def apply(text: str) -> str:
+        m = pattern.search(text)
+        assert m, key_anchor
+        return text[:m.start()] + fn(m.group(0)) + text[m.end():]
+
+    return apply
+
+
+class _Structure(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.h1 = 0
+        self.lang = None
+        self.title = ""
+        self._in_title = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "html":
+            self.lang = dict(attrs).get("lang")
+        if tag == "h1":
+            self.h1 += 1
+        if tag == "title":
+            self._in_title = True
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self._in_title = False
+
+    def handle_data(self, data):
+        if self._in_title:
+            self.title += data
+
+
+class DocsTestBase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.catalog = load_catalog(ROOT)
+        cls.files = site_files(cls.catalog, ROOT)
+
+    def problems(self, files: Dict[str, bytes], **kw) -> List[str]:
+        return check_site(files, package_root=ROOT, catalog=kw.pop("catalog", self.catalog), **kw)
+
+    def assertDetects(self, files: Dict[str, bytes], needle: str, **kw) -> None:
+        found = self.problems(files, **kw)
+        self.assertTrue(any(needle in p for p in found), "no problem mentions %r in:\n%s" % (needle, "\n".join(found)))
+
+
+class BuildTest(DocsTestBase):
+    def test_make_docs_equivalent_writes_the_whole_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            written = build_site(self.catalog, ROOT, Path(tmp) / "_site")
+            self.assertEqual(written, sorted(self.files))
+            on_disk = read_site(Path(tmp) / "_site")
+            self.assertEqual(sorted(on_disk), sorted(self.files))
+            self.assertEqual(on_disk[SCHEMA_SITE_PATH], (ROOT / "schemas" / "ai-rules.v1.schema.json").read_bytes())
+            self.assertEqual(self.problems(on_disk), [])
+        self.assertIn(".nojekyll", self.files)
+
+    def test_pages_are_well_formed_without_javascript(self) -> None:
+        pages = [rel for rel in self.files if rel.endswith(".html")]
+        self.assertEqual(len(pages), 7)
+        for rel in pages:
+            parser = _Structure()
+            parser.feed(self.files[rel].decode("utf-8"))
+            self.assertEqual(parser.h1, 1, rel)
+            self.assertEqual(parser.lang, "en", rel)
+            self.assertTrue(parser.title.strip(), rel)
+
+    def test_vault_page_shows_the_renderer_output(self) -> None:
+        text = (ROOT / "examples" / "generator" / "vault" / "ai-rules.yaml").read_text(encoding="utf-8")
+        obj = parse_config_text(text, "yaml", "ai-rules.yaml")
+        config = resolve(self.catalog, file_config=obj, file_label="ai-rules.yaml", cli_sets=None).config
+        fm = render(self.catalog, ROOT, config)
+        page = self.files["vault/index.html"].decode("utf-8")
+        for rel in ("routes/shared-local-edit-only.md", "routes/remote-github-pull-request.md", "AGENTS.md"):
+            path = GENERATED_DIR + rel
+            m = re.search(r'<pre [^>]*data-file="%s"[^>]*><code>(.*?)</code></pre>' % re.escape(path), page, re.S)
+            self.assertIsNotNone(m, path)
+            self.assertEqual(html.unescape(m.group(1)), entry_text(fm[path]), path)
+
+    def test_settings_json_is_machine_readable_and_ordered(self) -> None:
+        data = json.loads(self.files["data/settings.json"].decode("utf-8"))
+        keys = [r["key"] for r in data["settings"]]
+        self.assertEqual(keys, ["$schema"] + self.catalog.config_keys())
+        record = {r["key"]: r for r in data["settings"]}["workflows.shared-local"]
+        self.assertEqual(record["before_after"]["added"], [GENERATED_DIR + "routes/shared-local-edit-only.md"])
+        self.assertEqual(record["default"], "standard")
+
+    def test_before_after_uses_the_real_renderer(self) -> None:
+        data = json.loads(self.files["data/settings.json"].decode("utf-8"))
+        rec = {r["key"]: r for r in data["settings"]}
+        self.assertIn(".cursor/rules/ai-rules.mdc", rec["platforms"]["before_after"]["added"])
+        self.assertTrue(rec["domains.design"]["before_after"]["removed"])
+        self.assertIsNone(rec["version"]["before_after"])
+        self.assertEqual(rec["agents.implementer-cloud"]["default_rule"],
+                         "On when platforms contains copilot, otherwise off. With the defaults: true.")
+
+
+class DetectionTest(DocsTestBase):
+    """Each detection class from AC8 fails when the site is damaged in that way."""
+
+    def test_clean_site_passes(self) -> None:
+        self.assertEqual(self.problems(self.files), [])
+
+    # (a) missing and stale entries
+    def test_a_missing_section_and_record(self) -> None:
+        files = edit(self.files, SETTINGS, lambda t: re.sub(
+            r'<section class="setting" id="skills".*?</section>', "", t, flags=re.S))
+        self.assertDetects(files, "missing settings section for skills")
+
+        def drop(text: str) -> str:
+            data = json.loads(text)
+            data["settings"] = [r for r in data["settings"] if r["key"] != "skills"]
+            return json.dumps(data)
+        files = edit(self.files, "data/settings.json", drop)
+        self.assertDetects(files, "missing data/settings.json record for skills")
+
+    def test_a_section_for_a_removed_key_is_stale(self) -> None:
+        files = edit(self.files, SETTINGS, lambda t: t.replace('data-setting="skills"', 'data-setting="gone.key"', 1))
+        self.assertDetects(files, "gone.key does not match any catalog key")
+
+    # (b) required parts
+    def test_b_missing_required_part(self) -> None:
+        for part in ("effect", "default", "applicability", "values", "cli", "key"):
+            files = edit(self.files, SETTINGS, section_edit("skills", lambda s, p=part: re.sub(
+                r'(<dd data-part="%s">).*?(</dd>)' % p, r"\1\2", s, count=1, flags=re.S)
+))
+            self.assertDetects(files, "settings section for skills is missing its %s" % part)
+
+    def test_b_synthetic_catalog_with_a_setting_that_lacks_effect_text(self) -> None:
+        raw = copy.deepcopy(self.catalog.raw)
+        extra = copy.deepcopy(next(s for s in raw["settings"] if s["key"] == "skills"))
+        extra.update({"key": "extras.example", "effect": {}, "example": "extras:\n  example: false",
+                      "cli": "--set extras.example=false", "help": "A synthetic setting."})
+        raw["settings"].append(extra)
+        raw["config_order"] = list(raw["config_order"]) + ["extras"]
+        synthetic = Catalog.from_dict(raw)
+        files = site_files(synthetic, ROOT)
+        found = check_site(files, package_root=ROOT, catalog=synthetic, run_commands=False)
+        self.assertTrue(any("extras.example is missing its effect" in p for p in found), found)
+        # The shipped catalog still passes, and the check against it flags the unknown section as stale.
+        self.assertDetects(files, "extras.example does not match any catalog key", run_commands=False,
+                           catalog=self.catalog)
+
+    # (c) examples parse and validate
+    def test_c_example_that_violates_the_schema(self) -> None:
+        files = edit(self.files, SETTINGS, section_edit("workflows-shared-local", lambda s: s.replace(
+            "shared-local: edit-only", "shared-local: edit_only", 1)))
+        self.assertDetects(files, "fails the schema")
+
+    def test_c_duplicate_key_in_an_example(self) -> None:
+        files = edit(self.files, SETTINGS, section_edit("skills", lambda s: s.replace(
+            "skills: false", "skills: false\nskills: true", 1)))
+        self.assertDetects(files, "does not parse")
+
+    # (d) parity
+    def test_d_yaml_and_cli_disagree(self) -> None:
+        files = edit(self.files, SETTINGS, section_edit("skills", lambda s: s.replace(
+            "skills: false", "skills: true", 1)))
+        self.assertDetects(files, "resolve to different configs")
+
+    def test_d_vault_json_disagrees_with_yaml(self) -> None:
+        files = edit(self.files, "vault/index.html", lambda t: t.replace('&quot;design&quot;: false', '&quot;design&quot;: true'))
+        self.assertDetects(files, "resolve to different configs")
+
+    # (e) commands
+    def test_e_documented_exit_code_is_wrong(self) -> None:
+        files = edit(self.files, "troubleshooting/index.html", lambda t: t.replace(
+            'data-exit="2"', 'data-exit="0"', 1))
+        self.assertDetects(files, "exited 2, documented 0")
+
+    def test_e_documented_output_is_stale(self) -> None:
+        files = edit(self.files, "troubleshooting/index.html", lambda t: t.replace(
+            "did you mean edit-only?", "did you mean something else?", 1))
+        self.assertDetects(files, "documented output is stale")
+
+    def test_e_command_that_cannot_run(self) -> None:
+        files = edit(self.files, SETTINGS, section_edit("skills", lambda s: s.replace(
+            "--set skills=false", "--set skills=maybe")))
+        self.assertDetects(files, "does not resolve")
+
+    # (f) links
+    def test_f_broken_relative_link(self) -> None:
+        files = edit(self.files, "index.html", lambda t: t.replace("</main>", '<a href="nope/index.html">x</a></main>'))
+        self.assertDetects(files, "does not resolve to a file in the site")
+
+    def test_f_missing_anchor(self) -> None:
+        files = edit(self.files, "index.html", lambda t: t.replace(
+            "</main>", '<a href="settings/index.html#no-such-setting">x</a></main>'))
+        self.assertDetects(files, "points to a missing anchor")
+
+    def test_f_leading_slash_link(self) -> None:
+        files = edit(self.files, "index.html", lambda t: t.replace(
+            "</main>", '<a href="/ai-rules/settings/index.html">x</a></main>'))
+        self.assertDetects(files, "starts with '/'")
+
+    def test_f_absolute_link_to_the_pages_host_and_directory_links(self) -> None:
+        files = edit(self.files, "index.html", lambda t: t.replace(
+            "</main>", '<a href="https://jonathanporta.github.io/ai-rules/settings/index.html">x</a></main>'))
+        self.assertDetects(files, "absolute link to this site")
+        files = edit(self.files, "index.html", lambda t: t.replace("</main>", '<a href="settings/">x</a></main>'))
+        self.assertDetects(files, "ends with '/'")
+
+    def test_f_link_that_escapes_the_project_subpath(self) -> None:
+        files = edit(self.files, "index.html", lambda t: t.replace("</main>", '<a href="../../x.html">x</a></main>'))
+        self.assertDetects(files, "leaves the site")
+
+    # (g) schema
+    def test_g_schema_copy_differs(self) -> None:
+        files = dict(self.files)
+        files[SCHEMA_SITE_PATH] = files[SCHEMA_SITE_PATH] + b" "
+        self.assertDetects(files, "differs from the committed")
+
+    # (h) external resources
+    def test_h_external_script_style_and_image(self) -> None:
+        for snippet in ('<script src="https://cdn.example.com/x.js"></script>',
+                        '<link rel="stylesheet" href="https://fonts.example.com/f.css">',
+                        '<img src="http://example.com/i.png" alt="">'):
+            files = edit(self.files, "index.html", lambda t, s=snippet: t.replace("</main>", s + "</main>"))
+            self.assertDetects(files, "loads an external resource")
+        files = edit(self.files, "assets/site.css", lambda t: t + '\n@import url("https://x.example/a.css");\n')
+        self.assertDetects(files, "references an external resource")
+
+    def test_outbound_links_are_listed_not_flagged(self) -> None:
+        links = outbound_links(self.files)
+        self.assertTrue(links)
+        self.assertTrue(all("github.com" in link for link in links), links)
+
+    # page structure
+    def test_page_structure_is_enforced(self) -> None:
+        files = edit(self.files, "index.html", lambda t: t.replace("</main>", "<h1>second</h1></main>"))
+        self.assertDetects(files, "expected exactly one <h1>")
+        files = edit(self.files, "index.html", lambda t: t.replace('<html lang="en">', "<html>"))
+        self.assertDetects(files, "no lang attribute")
+
+
+class LiveCopyTest(unittest.TestCase):
+    """A real package copy whose catalog gained a setting without effect text fails `docs --check`."""
+
+    def test_check_against_a_modified_package_copy(self) -> None:
+        import io
+        import os
+        from contextlib import redirect_stderr, redirect_stdout
+
+        from ai_rules_generator import dev
+        from tests.generator.render_support import copy_package
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = copy_package(Path(tmp) / "pkg")
+            for extra in ("schemas", "examples"):
+                shutil.copytree(str(ROOT / extra), str(pkg / extra), ignore=shutil.ignore_patterns("__pycache__"))
+            path = pkg / "generator" / "catalog.json"
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            extra = copy.deepcopy(next(s for s in raw["settings"] if s["key"] == "skills"))
+            extra.update({"key": "extras.example", "effect": {}, "example": "extras:\n  example: false",
+                          "cli": "--set extras.example=false"})
+            raw["settings"].append(extra)
+            raw["config_order"] = list(raw["config_order"]) + ["extras"]
+            path.write_text(json.dumps(raw, indent=2), encoding="utf-8")
+            old = os.environ.get("AI_RULES_PACKAGE_ROOT")
+            os.environ["AI_RULES_PACKAGE_ROOT"] = str(pkg)
+            out, err = io.StringIO(), io.StringIO()
+            try:
+                with redirect_stdout(out), redirect_stderr(err):
+                    code = dev.main(["docs", "--check"])
+            finally:
+                if old is None:
+                    del os.environ["AI_RULES_PACKAGE_ROOT"]
+                else:
+                    os.environ["AI_RULES_PACKAGE_ROOT"] = old
+        self.assertEqual(code, 1)
+        self.assertIn("extras.example", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

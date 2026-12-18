@@ -1,0 +1,36 @@
+{
+  "skills": [
+    {
+      "files": [
+        {
+          "kind": "file",
+          "path": "skills/prd-authoring/SKILL.md",
+          "sha256": "39f40cceb87dd5c6a7cfedb7ec4cf1a359b4e8742cb74fc92240562e8bfd5e00"
+        },
+        {
+          "kind": "file",
+          "path": "skills/prd-authoring/references/acceptance-criteria.md",
+          "sha256": "d77de05dd1a30ff4eb97d8b274ed42dbc59bbfde9309aef4cbf3ce2e56a8a86c"
+        },
+        {
+          "kind": "file",
+          "path": "skills/prd-authoring/references/codebase-analysis.md",
+          "sha256": "3c39a64e7f10e645e3ea153c284f5365443c5eaee8dedb81004a5609e9abfdb4"
+        }
+      ],
+      "folder": "prd-authoring",
+      "frontmatter": {
+        "allowed-tools": "Read, Grep, Glob",
+        "description": "Generate a Product Requirements Document for a feature request, bug report, product change, or other multi-step engineering work. Use when the human asks to plan a feature, write a PRD, define acceptance criteria, or analyze a codebase before implementation. Ends with the PRD and any unresolved decisions. Does not implement code.",
+        "model": "opus",
+        "name": "prd-authoring"
+      },
+      "frontmatter_keys": [
+        "allowed-tools",
+        "description",
+        "model",
+        "name"
+      ]
+    }
+  ]
+}
