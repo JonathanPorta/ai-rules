@@ -7,6 +7,12 @@
       "description": "What the ai-rules generator does, how to start, and where every setting is documented."
     },
     {
+      "path": "quickstart/index.html",
+      "nav": "Quick start",
+      "title": "Quick start",
+      "description": "Five commands from an empty repository to committed AI rules."
+    },
+    {
       "path": "settings/index.html",
       "nav": "Settings",
       "title": "Settings reference",

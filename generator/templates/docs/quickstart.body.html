@@ -1,0 +1,37 @@
+<h1>Quick start</h1>
+<div class="measure">
+<p>Five commands take a repository from nothing to committed AI rules. You need a git repository with at least one commit and no uncommitted changes, plus git, bash, curl, make and Python 3.9 or newer. Run every command from the repository root.</p>
+
+<h2>1. Install the package</h2>
+{{install_block}}
+<p>A commit adds <code>.ai-rules/</code>, and <code>.gitignore</code> gains a line for <code>.ai-local/</code> that stays uncommitted.</p>
+
+<h2>2. Create the generator environment</h2>
+{{setup_block}}
+<p>It prints the path of the new environment, and you only run it once per machine.</p>
+
+<h2>3. Generate the rules</h2>
+{{init_block}}
+<p>It writes <code>ai-rules.yaml</code>, the <code>{{generated_dir}}</code> directory and managed blocks in the root instruction files, then prints one summary line.</p>
+
+<h2>4. Check the result</h2>
+{{check_block}}
+<p>It prints a line that starts with <code>ok:</code> and exits with status 0.</p>
+
+<h2>5. Commit</h2>
+{{commit_block}}
+<p>The rules are now part of your history.</p>
+
+<h2>Change a setting</h2>
+<p>Edit <code>ai-rules.yaml</code>, run <code>generate</code>, then commit the changes. This file turns off the design rules:</p>
+{{design_yaml}}
+{{generate_block}}
+
+<h2>Where next</h2>
+<ul>
+<li><a href="../settings/index.html">Settings reference</a>: every setting you can change.</li>
+<li><a href="../defaults/index.html">Defaults</a>: what the generated files contain.</li>
+<li><a href="../troubleshooting/index.html">Troubleshooting</a>: if a step fails.</li>
+<li><a href="../upgrade/index.html">Upgrade</a>: if the repository already uses <code>setup.sh</code>.</li>
+</ul>
+</div>
