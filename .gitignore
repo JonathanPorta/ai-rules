@@ -14,3 +14,8 @@ tasks/
 
 # Private styleguide overlays and other local-only AI configuration
 .ai-local/
+
+# Generator build output and interpreter caches
+_site/
+__pycache__/
+*.pyc
