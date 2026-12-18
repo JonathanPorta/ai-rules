@@ -393,6 +393,31 @@ def _default_problems(cat: Catalog, s: Setting, keys: Dict[str, Setting]) -> Lis
             t = d["inherit"]
             if t not in keys or keys[t].type != s.type:
                 return ["%s: invalid default, inherit target %r is not a known key of the same type" % (where, t)]
+            # Follow the chain to a literal: a matching type is not enough, the
+            # value this setting ends up with must be one it allows.
+            chain = [s.key]
+            current = t
+            while True:
+                if current in chain:
+                    return ["%s: invalid default, inheritance cycle %s" % (where, " -> ".join(chain + [current]))]
+                chain.append(current)
+                target = keys.get(current)
+                if target is None:
+                    return ["%s: invalid default, inherit target %r is not a known key" % (where, current)]
+                spec = target.default
+                if isinstance(spec, dict) and set(spec) == {"inherit"}:
+                    current = spec["inherit"]
+                    continue
+                break
+            if spec is MISSING or isinstance(spec, dict):
+                # A missing or derived target default is reported on the target itself.
+                return []
+            resolved = spec if isinstance(spec, list) else [spec]
+            bad = [v for v in resolved if v not in s.values] if s.type in ("enum", "list") else (
+                [] if _value_ok(s.type, s.values, spec) else [spec])
+            if bad:
+                return ["%s: invalid default, inherited value %r from %r is not allowed here (allowed: %s)"
+                        % (where, bad[0], chain[-1], list(s.values))]
             return []
         if set(d) == {"contains"} and isinstance(d["contains"], dict):
             c = d["contains"]

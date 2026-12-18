@@ -309,6 +309,32 @@ class MutationTests(unittest.TestCase):
             raw["config_order"].append("mode")
         self.assertProblem(self.validate(m2), "setting mode", "'c'")
 
+    @staticmethod
+    def _two_enums(raw, first_default, second_default):
+        for key, values, default in (("mode.a", ["standard", "edit-only"], first_default),
+                                     ("mode.b", ["standard", "pull-request"], second_default)):
+            raw["settings"].append(_doc(key=key, type="enum", values=values, default=default,
+                                        required_in_file=False,
+                                        effect={v: "Effect." for v in values},
+                                        cli="--set %s=standard" % key, requires=[], conflicts=[]))
+        raw["config_order"].append("mode")
+
+    def test_f_inherited_default_must_be_allowed_by_the_receiver(self):
+        # Same type is not enough: the inherited value has to be one the
+        # receiving setting allows.
+        def m(raw):
+            self._two_enums(raw, {"inherit": "mode.b"}, "pull-request")
+        self.assertProblem(self.validate(m), "setting mode.a", "'pull-request'", "not allowed here")
+
+        def ok(raw):
+            self._two_enums(raw, {"inherit": "mode.b"}, "standard")
+        self.assertEqual(self.validate(ok), [])
+
+    def test_f_inheritance_cycle(self):
+        def m(raw):
+            self._two_enums(raw, {"inherit": "mode.b"}, {"inherit": "mode.a"})
+        self.assertProblem(self.validate(m), "inheritance cycle")
+
     def test_f_unknown_inherit_and_derived_targets(self):
         def m(raw):
             raw["rules"][2]["default"] = {"inherit": "domains.nothing"}
