@@ -1688,7 +1688,10 @@ class EscapesAndRaces(Base):
         self.assertEqual(code, 3, (out, err))
         self.assertIn("ai-rules.yaml changed while generate was running", err)
         self.assertIn("rolled back", err)
-        before["files"]["ai-rules.yaml"] = ("file", 0o644, theirs)
+        # The other editor's bytes stay; the mode is whatever the file had
+        # (it depends on the umask, so it is not hardcoded).
+        kind, mode, _ = before["files"]["ai-rules.yaml"]
+        before["files"]["ai-rules.yaml"] = (kind, mode, theirs)
         self.assertSnapshotEqual(before)
 
 
