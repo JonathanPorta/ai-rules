@@ -5,8 +5,10 @@ from __future__ import annotations
 import copy
 import html
 import json
+import os
 import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 from html.parser import HTMLParser
@@ -224,13 +226,45 @@ class IgnoredPathTest(DocsTestBase):
         self.assertEqual(section.count('data-kind="shell"'), 2)
         self.assertIn("git check-ignore -v .claude/skills", section)
         code = html.unescape("".join(re.findall(r"<pre[^>]*><code>(.*?)</code></pre>", section, re.S)))
-        self.assertIn("printf '!.claude/\\n.claude/*\\n!.claude/skills\\n' >> .gitignore\n", code)
+        self.assertIn("printf '\\n!/.claude/\\n/.claude/*\\n!/.claude/skills\\n' >> .gitignore\n", code)
         self.assertIn("git add .gitignore .claude/skills\n", code)
         self.assertNotIn("git add .gitignore .claude\n", code)
         for line in code.splitlines():
             self.assertLessEqual(len(line), QUICKSTART_LINE_LIMIT, line)
         self.assertIn("generate --check", section)
         self.assertNotIn("\u2014", section)
+
+    def fix_line(self) -> str:
+        code = html.unescape("".join(re.findall(r"<pre[^>]*><code>(.*?)</code></pre>", self.section(), re.S)))
+        return next(line for line in code.splitlines() if line.startswith("printf "))
+
+    def ignored(self, repo: Path, env: Dict[str, str], path: str) -> bool:
+        result = subprocess.run(["git", "check-ignore", "-q", path], cwd=str(repo), env=env)
+        self.assertIn(result.returncode, (0, 1), path)
+        return result.returncode == 0
+
+    def test_the_documented_lines_unignore_only_the_root_skills_directory(self) -> None:
+        # Runs the page's own printf line in a repository whose global ignore covers .claude/
+        # and whose .gitignore has no final newline.
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "globalignore").write_text(".claude/\n", encoding="utf-8")
+            (base / "gitconfig").write_text("[core]\n\texcludesFile = %s\n" % (base / "globalignore"),
+                                            encoding="utf-8")
+            env = dict(os.environ, GIT_CONFIG_GLOBAL=str(base / "gitconfig"), GIT_CONFIG_NOSYSTEM="1")
+            repo = base / "repo"
+            for name in (".claude/skills/example", ".claude/settings.local.json",
+                         "packages/app/.claude/settings.local.json", "foo.log"):
+                (repo / name).parent.mkdir(parents=True, exist_ok=True)
+                (repo / name).write_text("x\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=str(repo), env=env, check=True)
+            (repo / ".gitignore").write_text("*.log", encoding="utf-8")
+            self.assertTrue(self.ignored(repo, env, ".claude/skills/example"), "the reproduction")
+            subprocess.run(["sh", "-c", self.fix_line()], cwd=str(repo), env=env, check=True)
+            self.assertFalse(self.ignored(repo, env, ".claude/skills/example"))
+            self.assertTrue(self.ignored(repo, env, ".claude/settings.local.json"))
+            self.assertTrue(self.ignored(repo, env, "packages/app/.claude/settings.local.json"))
+            self.assertTrue(self.ignored(repo, env, "foo.log"), "the previous last rule still applies")
 
     def test_the_quick_start_links_to_the_ignored_path_section(self) -> None:
         text = self.files[QUICKSTART].decode("utf-8")
