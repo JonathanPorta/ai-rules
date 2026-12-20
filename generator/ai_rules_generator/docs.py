@@ -606,11 +606,22 @@ class _Builder:
         })
 
     def quickstart_page(self) -> str:
-        tops: List[str] = []
+        # One argument per top-level entry: the deepest directory that holds every generated
+        # path under it. A shared directory such as .claude/ also holds the user's own files,
+        # so the command names .claude/skills and never the whole directory.
+        parents: Dict[str, List[List[str]]] = {}
         for path in self.default_map:
-            top = path.split("/", 1)[0]
-            if top not in tops:
-                tops.append(top)
+            parts = path.split("/")
+            parents.setdefault(parts[0], []).append(parts[:-1] or parts)
+        tops: List[str] = []
+        for top, groups in parents.items():
+            common = groups[0]
+            for group in groups[1:]:
+                keep = 0
+                while keep < min(len(common), len(group)) and common[keep] == group[keep]:
+                    keep += 1
+                common = common[:keep]
+            tops.append("/".join(common))
         # Short lines: the Copy button sits over the right end of a block.
         add = "git add .gitignore ai-rules.yaml %s \\\n  %s" % (GENERATED_DIR.rstrip("/"), " ".join(
             sorted(t for t in tops if t != GENERATED_DIR.rstrip("/"))))
@@ -672,6 +683,11 @@ class _Builder:
                 begin_marker(self.default_map["AGENTS.md"].block_id) + "\nmanaged text, regenerated on every run\n"
                 + end_marker(self.default_map["AGENTS.md"].block_id) + "\n", kind="sample", copy=False),
             "setup_block": pre("make -C .ai-rules setup\n", kind="shell", setting="troubleshooting"),
+            "ignore_find_block": pre("git check-ignore -v .claude/skills\n", kind="shell", setting="troubleshooting"),
+            "ignore_fix_block": pre(
+                "printf '\\n!/.claude/\\n/.claude/*\\n!/.claude/skills\\n' >> .gitignore\n"
+                "git add .gitignore .claude/skills\n"
+                'git commit -m "Track the generated skills links"\n', kind="shell", setting="troubleshooting"),
             "help_block": pre(".ai-rules/install.sh generate --help\n.ai-rules/install.sh init --help\n", kind="cli",
                               setting="troubleshooting"),
         })
