@@ -216,7 +216,12 @@ class IgnoredPathTest(DocsTestBase):
         self.assertEqual(section.count("<pre "), 2)
         self.assertEqual(section.count('data-kind="shell"'), 2)
         self.assertIn("git check-ignore -v .claude/skills", section)
-        self.assertIn("!.claude/", section)
+        code = html.unescape("".join(re.findall(r"<pre[^>]*><code>(.*?)</code></pre>", section, re.S)))
+        self.assertIn("printf '!.claude/\\n.claude/*\\n!.claude/skills\\n' >> .gitignore\n", code)
+        self.assertIn("git add .gitignore .claude/skills\n", code)
+        self.assertNotIn("git add .gitignore .claude\n", code)
+        for line in code.splitlines():
+            self.assertLessEqual(len(line), QUICKSTART_LINE_LIMIT, line)
         self.assertIn("generate --check", section)
         self.assertNotIn("\u2014", section)
 

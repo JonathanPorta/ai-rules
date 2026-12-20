@@ -52,11 +52,11 @@
 </div>
 {{ignore_find_block}}
 <div class="measure">
-<p>To fix it, add a line to the repository's own <code>.gitignore</code> that turns the rule off for this repository. Then add the path and commit:</p>
+<p>To fix it, add lines to the repository's own <code>.gitignore</code> that turn the rule off for the generated skills only. Then add the path and commit:</p>
 </div>
 {{ignore_fix_block}}
 <div class="measure">
-<p>The line keeps working for files that generate adds later. Then run <code>generate --check</code> in a fresh clone or in CI. It should exit <code>0</code>.</p>
+<p>These lines keep the rest of <code>.claude/</code> ignored, such as your local settings files, and they keep working for links that generate adds later. Then run <code>generate --check</code> in a fresh clone or in CI. It should exit <code>0</code>.</p>
 
 <h2>Missing runtime</h2>
 <p><code>init</code> and <code>generate</code> need Python 3.9 or newer and an isolated environment with two pinned packages. They never install anything while generating. If either is missing, the command exits <code>3</code> and prints the exact recovery command. Create the environment once, with network access:</p>

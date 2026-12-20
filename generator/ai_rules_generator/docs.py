@@ -674,8 +674,9 @@ class _Builder:
             "setup_block": pre("make -C .ai-rules setup\n", kind="shell", setting="troubleshooting"),
             "ignore_find_block": pre("git check-ignore -v .claude/skills\n", kind="shell", setting="troubleshooting"),
             "ignore_fix_block": pre(
-                "printf '!.claude/\\n' >> .gitignore\ngit add .gitignore .claude\n"
-                'git commit -m "Track the generated .claude directory"\n', kind="shell", setting="troubleshooting"),
+                "printf '!.claude/\\n.claude/*\\n!.claude/skills\\n' >> .gitignore\n"
+                "git add .gitignore .claude/skills\n"
+                'git commit -m "Track the generated skills links"\n', kind="shell", setting="troubleshooting"),
             "help_block": pre(".ai-rules/install.sh generate --help\n.ai-rules/install.sh init --help\n", kind="cli",
                               setting="troubleshooting"),
         })
