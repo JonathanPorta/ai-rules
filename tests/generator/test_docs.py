@@ -196,6 +196,13 @@ class QuickstartTest(DocsTestBase):
         for extra in (".gitignore", "ai-rules.yaml"):
             self.assertIn(extra, added)
 
+    def test_git_add_names_only_the_generated_part_of_a_shared_directory(self) -> None:
+        # .claude/ also holds a user's local files; staging all of it would commit them.
+        block = next(b for b in map(unwrap, self.prose(QUICKSTART).pres) if b.startswith("git add "))
+        added = block.split("\n")[0].split()[2:]
+        self.assertIn(".claude/skills", added)
+        self.assertNotIn(".claude", added)
+
     def test_the_site_check_still_passes(self) -> None:
         self.assertEqual(self.problems(self.files), [])
 
