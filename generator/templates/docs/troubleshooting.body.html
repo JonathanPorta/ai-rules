@@ -46,6 +46,18 @@
 <div class="measure">
 <p>Text outside the markers is preserved byte for byte. Text inside is regenerated, so an edit there is reported instead of overwritten. The generator never deletes a directory it does not own and never invokes the legacy <code>--force</code> behavior to resolve a collision.</p>
 
+<h3 id="ignored-path">Git ignores a generated path</h3>
+<p>At commit time, <code>git add</code> says that a path is ignored and exits <code>1</code>. It still stages everything else, so the commit succeeds and <code>git status</code> looks clean. In a fresh clone, <code>generate --check</code> then exits <code>1</code> and reports a missing link, such as <code>.claude/skills</code>.</p>
+<p>An ignore rule covers a generated path. It is often in your global ignore file, which is the file named by <code>core.excludesFile</code>. To find the rule:</p>
+</div>
+{{ignore_find_block}}
+<div class="measure">
+<p>To fix it, add a line to the repository's own <code>.gitignore</code> that turns the rule off for this repository. Then add the path and commit:</p>
+</div>
+{{ignore_fix_block}}
+<div class="measure">
+<p>The line keeps working for files that generate adds later. Then run <code>generate --check</code> in a fresh clone or in CI. It should exit <code>0</code>.</p>
+
 <h2>Missing runtime</h2>
 <p><code>init</code> and <code>generate</code> need Python 3.9 or newer and an isolated environment with two pinned packages. They never install anything while generating. If either is missing, the command exits <code>3</code> and prints the exact recovery command. Create the environment once, with network access:</p>
 </div>

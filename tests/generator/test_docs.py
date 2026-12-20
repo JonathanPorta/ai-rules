@@ -200,6 +200,37 @@ class QuickstartTest(DocsTestBase):
         self.assertEqual(self.problems(self.files), [])
 
 
+class IgnoredPathTest(DocsTestBase):
+    TROUBLESHOOTING = "troubleshooting/index.html"
+
+    def section(self) -> str:
+        page = self.files[self.TROUBLESHOOTING].decode("utf-8")
+        start = page.index('<h3 id="ignored-path">Git ignores a generated path</h3>')
+        end = page.index("<h2>Missing runtime</h2>")
+        self.assertLess(start, end)
+        self.assertGreater(start, page.index("<h2>Drift and unsafe overwrite</h2>"))
+        return page[start:end]
+
+    def test_troubleshooting_explains_an_ignored_generated_path(self) -> None:
+        section = self.section()
+        self.assertEqual(section.count("<pre "), 2)
+        self.assertEqual(section.count('data-kind="shell"'), 2)
+        self.assertIn("git check-ignore -v .claude/skills", section)
+        self.assertIn("!.claude/", section)
+        self.assertIn("generate --check", section)
+        self.assertNotIn("\u2014", section)
+
+    def test_the_quick_start_links_to_the_ignored_path_section(self) -> None:
+        text = self.files[QUICKSTART].decode("utf-8")
+        self.assertIn('href="../troubleshooting/index.html#ignored-path"', text)
+        parser = _Prose()
+        parser.feed(text)
+        self.assertLessEqual(parser.words, 300)
+
+    def test_the_site_check_accepts_the_new_link_and_anchor(self) -> None:
+        self.assertEqual(self.problems(self.files), [])
+
+
 class BuildTest(DocsTestBase):
     def test_make_docs_equivalent_writes_the_whole_tree(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
