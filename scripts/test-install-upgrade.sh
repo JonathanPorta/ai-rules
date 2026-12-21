@@ -334,6 +334,18 @@ check ".ai-rules/.version reports $TAG_A" grep -qx "tag=$TAG_A" "$CONSUMER/.ai-r
 check "install.sh left the .ai-local/ gitignore entry for the consumer to commit" \
   grep -qF "# ai-rules-local-config" "$CONSUMER/.gitignore"
 check "the package carries the generator" test -x "$CONSUMER/.ai-rules/generator/run.sh"
+check "fresh install next steps lead with install.sh init" out_has "  1. Run: .ai-rules/install.sh init"
+check "fresh install next steps mention the environment offer" \
+  out_has "The first run offers to create the generator environment (one download)."
+check "fresh install next steps still name setup.sh" \
+  out_has "Legacy platform stubs instead: .ai-rules/setup.sh --platforms cursor,windsurf,copilot"
+check "fresh install no longer leads with setup.sh" out_lacks "  1. Run: .ai-rules/setup.sh"
+check "fresh install step 3 names the repository-root AGENTS.md" \
+  out_has "  3. Read AGENTS.md at the repository root; it points agents to the"
+check "fresh install step 3 names the generated dispatcher" \
+  out_has ".ai-rules-generated/AGENTS.md"
+check "fresh install no longer sends a generator user to the package defaults" \
+  out_lacks "Read .ai-rules/AGENTS.md"
 
 # ----------------------------------------------------- 3. legacy setup + user text
 echo "== Legacy setup and user text"

@@ -83,14 +83,17 @@ git submodule add https://github.com/JonathanPorta/ai-rules.git .ai-rules
 cp -r ai-rules/ /path/to/your/project/.ai-rules/
 ```
 
-After installing, choose your settings with `.ai-rules/install.sh init`. See
+After installing, choose your settings with `.ai-rules/install.sh init`. The
+first run in a terminal offers to create the generator environment (a one-time
+download); `make -C .ai-rules setup` creates it explicitly. See
 [Configure the Rules with `ai-rules.yaml`](#configure-the-rules-with-ai-rulesyaml).
 
 ## Platform Setup
 
-The `setup.sh` path below is unchanged and keeps working for existing
-consumers. New repositories can use the generator instead; see the next
-section. To generate platform-specific config stubs with `setup.sh`:
+New repositories should start with `.ai-rules/install.sh init`; see the next
+section. The `setup.sh` path below is the path for legacy platform stubs. It is
+unchanged and keeps working for existing consumers. To generate
+platform-specific config stubs with `setup.sh`:
 
 ```bash
 # Use the defaults (claude + copilot)
@@ -158,8 +161,10 @@ review requirement.
 `CLAUDE.md`, `AGENTS.md` and `.github/copilot-instructions.md`. Text outside
 the markers in those files is yours and is never rewritten. Commit the config
 and the generated files. The generator needs Python 3.9 or newer and one
-isolated environment, created once; if it is missing, the command exits 3 and
-prints the exact command to create it.
+isolated environment, created once. An interactive `init` offers to create it
+on the first run; `make -C .ai-rules setup` creates it explicitly. Without a
+terminal, with `--yes`, or for any other command the missing environment exits 3
+and prints the exact command to create it.
 
 Repositories wired with `setup.sh` keep working unchanged. If you later run
 `init` or `generate` there, `--dry-run` shows each legacy stub that would be

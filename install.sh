@@ -141,6 +141,8 @@ Generator commands (run offline from the installed package; see their --help):
   init         Choose settings with prompts, save the config and generate.
   generate     Render the generated instructions from the config
                (--dry-run previews, --check reports drift).
+An interactive init offers to create the generator environment on its first
+run (one download); without a terminal it only prints the command to run.
 
 Identity is resolved from these environment variables, falling back to the
 values stamped into this script:
@@ -407,10 +409,14 @@ if [[ ! -d "$PREFIX" ]]; then
     info "Installation complete."
     info ""
     info "Next steps:"
-    info "  1. Run: ${PREFIX}/setup.sh --platforms cursor,windsurf,copilot"
-    info "  2. Commit the generated platform stubs"
-    info "  3. Read ${PREFIX}/AGENTS.md to understand the rules"
-    info "  Or generate per-repository instructions instead: ${PREFIX}/install.sh init"
+    info "  1. Run: ${PREFIX}/install.sh init"
+    info "     The first run offers to create the generator environment (one download)."
+    info "  2. Commit ai-rules.yaml and the generated files"
+    info "  3. Read AGENTS.md at the repository root; it points agents to the"
+    info "     generated dispatcher .ai-rules-generated/AGENTS.md"
+    info ""
+    info "  Legacy platform stubs instead: ${PREFIX}/setup.sh --platforms cursor,windsurf,copilot"
+    info "  (the stubs point at ${PREFIX}/AGENTS.md, the package defaults)"
   fi
 
 elif [[ -f "$VERSION_FILE" ]]; then
