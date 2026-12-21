@@ -83,3 +83,14 @@ Optional rules listed under **Enabled** are active in this repository. A rule th
 9. **Preserve what you learn.** Maintain a session state file so that context
    loss — from compaction, session end, or conversation switch — does not mean
    knowledge loss. Decisions made by the human are especially expensive to lose.
+
+10. **Know the deciding fact before building the mechanism.** Before building a
+    detector, heuristic, interpreter, new service or policy exception, name the
+    decision it must make and the fact that could justify it. Take one case that
+    must pass and the closest case that must be refused. If the mechanism would
+    see the two as the same, stop: have whoever knows the fact record it,
+    support a narrower behavior, or remove the need for the decision. Age,
+    silence and a missing record are not facts about intent. Prove the uncertain
+    part on a real example before building around it, and treat each new special
+    case as a question about the design, not as the next patch. Routine,
+    well-understood edits proceed directly.
