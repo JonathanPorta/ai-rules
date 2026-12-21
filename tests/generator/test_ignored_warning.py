@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import tempfile
 import types
@@ -10,7 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from ai_rules_generator import gitignored
+from ai_rules_generator import engine, gitignored
+from ai_rules_generator.manifest import JOURNAL_REL, MANIFEST_REL
 
 from tests.generator import engine_support as E
 
@@ -104,9 +106,22 @@ class WarningTest(WarningBase):
             self.assertNotIn("warning", clean_err)
 
     def test_warning_names_manifest_and_not_journal(self):
-        _, _, err = self.run_gen("generate", "--dry-run")
-        self.assertIn("  .claude/skills/", err)
-        self.assertNotIn(".apply-journal", err)
+        (self.base / "globalignore").write_text(".ai-rules-generated/\n", encoding="utf-8")
+        crash = {"AI_RULES_FAIL_AFTER": "5", "AI_RULES_SKIP_ROLLBACK": "1"}
+        self.assertEqual(self.run_gen("generate", env=crash)[0], 3)
+        self.assertTrue((self.root / JOURNAL_REL).exists(), "the journal must exist and be covered by the rule")
+        code, _, err = self.run_gen("generate", "--dry-run")
+        self.assertEqual(code, 0, err)
+        self.assertIn("interrupted", err)
+        self.assertIn("\n  %s  (" % MANIFEST_REL, err)
+        self.assertRegex(err, r"\n  %s  \(.*globalignore:1: \.ai-rules-generated/\)\n" % re.escape(MANIFEST_REL))
+        self.assertNotIn(".apply-journal", err.split("see https://")[0].split("warning: git ignores")[1])
+        seen = []
+        with mock.patch.object(engine, "warn_ignored", lambda root, paths, stderr: seen.append(set(paths))):
+            self.run_gen("generate", "--dry-run")
+        self.assertEqual(len(seen), 1)
+        self.assertIn(MANIFEST_REL, seen[0])
+        self.assertNotIn(JOURNAL_REL, seen[0])
 
     def test_not_a_git_repository_is_silent(self):
         plain = self.base / "plain"
