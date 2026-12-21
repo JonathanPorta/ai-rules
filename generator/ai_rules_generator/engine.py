@@ -27,7 +27,8 @@ from typing import Any, Optional, Sequence, TextIO
 
 from .apply import execute, load_journal, recover
 from .errors import EXIT_BLOCKED, EXIT_DRIFT, EXIT_OK, BlockedError
-from .manifest import JOURNAL_REL, load_manifest
+from .gitignored import warn_ignored
+from .manifest import JOURNAL_REL, MANIFEST_REL, load_manifest
 from .plan import UNCHANGED, Plan, build_plan
 from .render import ITEM_RE, render
 
@@ -181,6 +182,11 @@ def run_engine(mode: str, *, catalog: Any, resolved: Any, consumer_root: Path, p
         raise BlockedError("cannot read %s: %s; nothing was changed. Fix its permissions or move it aside, "
                            "then rerun generate" % (os.path.relpath(where, root) if where and os.path.isabs(where)
                                                     else where or "a file in the consumer", exc.strerror or exc))
+
+    managed = set(desired) | {MANIFEST_REL}
+    if config_save is not None:
+        managed.add(os.path.relpath(str(config_save.path), root))
+    warn_ignored(Path(consumer_root), managed, stderr)
 
     if mode == "dry-run":
         if journal:
