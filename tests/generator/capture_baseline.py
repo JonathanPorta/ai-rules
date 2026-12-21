@@ -46,13 +46,21 @@ def capture(revision: str, repo: str = REPO_ROOT) -> Dict[str, str]:
         materialize(revision, tmp, repo)
         facts = be.extract_all(tmp)
         facts[be.CLI_FIXTURE] = be.capture_cli(tmp)
-    facts["provenance.json"] = {"revision": revision, "tag": be.PINNED_TAG}
+    # The tag is recorded only for the pin itself; any other capture names no tag.
+    facts["provenance.json"] = {
+        "revision": revision,
+        "tag": be.PINNED_TAG if revision == be.PINNED_REVISION else None,
+    }
     return {name: be.dumps(value) for name, value in facts.items()}
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--revision", required=True, help="commit to capture")
+    parser.add_argument(
+        "--revision",
+        default=be.PINNED_REVISION,
+        help="commit to capture (default: PINNED_REVISION in baseline_extract.py)",
+    )
     parser.add_argument("--out", default=DEFAULT_OUT, help="fixture directory")
     args = parser.parse_args(argv)
     rendered = capture(args.revision)

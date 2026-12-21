@@ -42,9 +42,9 @@ def current_tag():
 
 
 def restamp(value, tag):
-    """Replace the pinned release tag with the current one, at any depth."""
+    """Replace the pinned revision's version with the current one, at any depth."""
     if isinstance(value, str):
-        return value.replace(be.PINNED_TAG, tag)
+        return value.replace(be.PINNED_VERSION, tag)
     if isinstance(value, list):
         return [restamp(item, tag) for item in value]
     if isinstance(value, dict):
@@ -98,12 +98,12 @@ class LegacyCliTests(unittest.TestCase):
                 )
 
     def test_restamp_only_touches_the_release_tag(self):
-        sample = {"stdout": "ai-rules %s\nline" % be.PINNED_TAG, "exit_code": 0, "created": [{"path": "a"}]}
+        sample = {"stdout": "ai-rules %s\nline" % be.PINNED_VERSION, "exit_code": 0, "created": [{"path": "a"}]}
         self.assertEqual(
             restamp(sample, "v9.9.9"),
             {"stdout": "ai-rules v9.9.9\nline", "exit_code": 0, "created": [{"path": "a"}]},
         )
-        self.assertEqual(restamp(sample, be.PINNED_TAG), sample)
+        self.assertEqual(restamp(sample, be.PINNED_VERSION), sample)
 
 
 if __name__ == "__main__":
