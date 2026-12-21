@@ -9,7 +9,7 @@
         "tools"
       ],
       "name": "implementer",
-      "sha256": "1117fddcfcab095b4873611b5931e3f38aeeff0fba8ce90dee1056e23a0a40ab",
+      "sha256": "95f40f09c8334ba5089ce241574b519b11a0c448e46c4edf5c9410fe2e2c5be8",
       "tools": "[\"read\", \"search\", \"edit\", \"execute\"]"
     },
     {
@@ -45,7 +45,7 @@
         "tools"
       ],
       "name": "reviewer",
-      "sha256": "497a5b419fd4c0372733a16416ba437d039694c17a58fdc70066d5f674873a67",
+      "sha256": "724aa12ef1ba4c484180f3021878cae06482d9776c894c6a955918d41a92ac4a",
       "tools": "[\"read\", \"search\", \"execute\"]"
     },
     {

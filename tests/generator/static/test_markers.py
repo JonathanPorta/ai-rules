@@ -110,8 +110,10 @@ class LegacyVisibilityTests(unittest.TestCase):
                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             self.assertEqual(shown.returncode, 0, "%s is not in the pinned revision" % rel)
             current = strip_markers((ROOT / rel).read_text(encoding="utf-8"))
+            # The pinned side is stripped too, so the pin can move to a revision
+            # that already carries markers. For a marker-free pin this is a no-op.
             self.assertEqual(
-                current, shown.stdout.decode("utf-8"),
+                current, strip_markers(shown.stdout.decode("utf-8")),
                 "%s: removing the markers must give the pinned legacy text byte for byte. "
                 "A visible edit belongs in an approved change, not in a marker commit." % rel)
 

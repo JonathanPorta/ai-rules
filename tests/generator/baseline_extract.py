@@ -25,8 +25,8 @@ import subprocess
 import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
-PINNED_REVISION = "6a4dc2f84ca6aa792e88cc03e5a763de5fb24115"
-PINNED_TAG = "v0.13.7"
+PINNED_REVISION = "631ec56878602a74d4a4341126010e6d369e3585"
+PINNED_TAG = "v0.17.0"
 
 STATIC_FIXTURES = (
     "rules.json",

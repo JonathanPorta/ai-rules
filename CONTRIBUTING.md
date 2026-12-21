@@ -569,9 +569,16 @@ it when you add a rule.
 
 ### Compatibility
 
-The shipping defaults are pinned to release v0.13.7 by the baseline fixtures
-in `tests/generator/fixtures/baseline/`. They were captured from that release,
-independently of the catalog, and `make check` compares them with the current
+The shipping defaults are pinned by the baseline fixtures in
+`tests/generator/fixtures/baseline/` to the revision named in
+`provenance.json` (`PINNED_REVISION` and `PINNED_TAG` in
+`tests/generator/baseline_extract.py`). The pin started at release v0.13.7 and
+moves only with an approved visible change: commit the change, run
+`python tests/generator/capture_baseline.py --revision <that commit>`, set the
+two constants, and say in the pull request that the baseline moved and why.
+After a squash merge, pin again to the release commit that contains the
+change, so the pinned revision stays in the repository's history. The
+fixtures are captured from the pinned revision, independently of the catalog, and `make check` compares them with the current
 tree: the rule list, the role prompts, the skills, the platform stubs and the
 `AGENTS.md` lists. A change that moves them fails with:
 
