@@ -71,9 +71,11 @@ setup_env() {
   mkdir -p "$ENV_HOME"
   local staging="$VENV.tmp.$$"
   rm -rf "$staging"
-  "$PYTHON_BIN" -I -m venv "$staging"
+  local rc=0
+  "$PYTHON_BIN" -I -m venv "$staging" || { rc=$?; rm -rf "$staging"; exit "$rc"; }
   "$staging/bin/python" -I -m pip install --quiet --disable-pip-version-check \
-    --no-input --require-hashes --only-binary=:all: -r "$REQUIREMENTS"
+    --no-input --require-hashes --only-binary=:all: -r "$REQUIREMENTS" \
+    || { rc=$?; rm -rf "$staging"; exit "$rc"; }
   : > "$staging/.ai-rules-ready"
   rm -rf "$VENV"
   mv "$staging" "$VENV"
@@ -87,11 +89,62 @@ if [[ "${1:-}" == "--setup" ]]; then
   exit 0
 fi
 
-if [[ ! -x "$VENV_PY" || ! -f "$VENV/.ai-rules-ready" ]]; then
+# True when this is an interactive 'init' whose every option the Python parser
+# also accepts (it has allow_abbrev=False; this check must be at least as strict).
+init_offer_applies() {
+  [[ "${1:-}" == "init" ]] || return 1
+  [[ -t 0 && -t 2 ]] || return 1
+  shift
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --no-config) ;;
+      --project-root=* | --config=* | --set=*) ;;
+      --project-root | --config | --set)
+        [[ $# -ge 2 && "$2" != -* ]] || return 1
+        shift
+        ;;
+      -*) return 1 ;;
+      *) return 1 ;;
+    esac
+    shift
+  done
+  return 0
+}
+
+print_missing() {
   err "the generator environment is missing for Python $PY_VERSION."
   err "Legacy install and setup commands do not need it. To create it, run:"
   err "  make -C $(quote "$PACKAGE_ROOT") setup"
-  exit 3
+}
+
+if [[ ! -x "$VENV_PY" || ! -f "$VENV/.ai-rules-ready" ]]; then
+  if ! init_offer_applies "$@"; then
+    print_missing
+    exit 3
+  fi
+  err "the generator environment is missing for Python $PY_VERSION."
+  err "'init' can create it now: a one-time download of pinned, hash-checked packages (network needed)."
+  err "It is stored outside this repository, in $VENV."
+  printf '%s' "Create it now? [y/N] " >&2
+  answer=""
+  read -r answer || answer=""
+  case "$answer" in
+    [Yy] | [Yy][Ee][Ss]) ;;
+    *)
+      print_missing
+      exit 3
+      ;;
+  esac
+  # A separate process, so its own `set -e` applies: inside an `if` or `||`
+  # condition a failed pip install would not stop setup_env, and a broken
+  # environment would be marked ready.
+  # Its progress line joins the offer on stderr; stdout stays the wizard's.
+  if ! bash "$GEN_DIR/run.sh" --setup >&2; then
+    err "the generator environment could not be created (see the output above)."
+    err "Nothing in this repository was changed. When the network is available, run:"
+    err "  make -C $(quote "$PACKAGE_ROOT") setup"
+    exit 3
+  fi
 fi
 
 # Keep interpreter caches out of the (possibly read-only) package tree.
