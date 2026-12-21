@@ -46,6 +46,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT="$(cd "${INSTALL_TEST_SOURCE:-$SCRIPT_DIR/..}" && pwd -P)"
 TAG_A="v90.0.0"
 TAG_B="v90.1.0"
+TAG_C="v90.2.0"  # a release that changes only .version
 
 # ---------------------------------------------------------------- prerequisites
 command -v git >/dev/null 2>&1 || die "git is required."
@@ -481,6 +482,36 @@ gen_op 0 rw "second generate" generate
 check "second generate reports everything unchanged" out_has "created 0, updated 0, removed 0"
 survives "after the second generate"
 
+# ------------------------------------------------- 7b. a release that changes only .version
+echo "== Version-only release $TAG_C"
+commit_all "fixture: commit the regenerated files"
+stamp_version "$TAG_C"
+git -C "$SRC" add -A
+git -C "$SRC" commit -q -m "snapshot C (version only)"
+git -C "$SRC" tag "$TAG_C"
+check "$TAG_C differs from $TAG_B in .version alone" \
+  test "$(git -C "$SRC" diff --name-only "$TAG_B" "$TAG_C")" = ".version"
+export AI_RULES_LATEST_TAG="$TAG_C"
+expect_rc 0 "install.sh pulls $TAG_C" ./.ai-rules/install.sh
+check "update to $TAG_C prints the regenerate hint as before" \
+  out_has "This repository uses the rules generator (ai-rules.yaml). Regenerate so the generated files match $TAG_C:"
+check ".ai-rules/.version reports $TAG_C" grep -qx "tag=$TAG_C" "$CONSUMER/.ai-rules/.version"
+check "the $TAG_C pull left the consumer clean" test -z "$(git -C "$CONSUMER" status --porcelain)"
+gen_op 0 ro "version-only release: generate --check" generate --check
+check "version-only check prints the ok line" \
+  out_has "ok: generated files, managed blocks, links and manifest match the config"
+check "version-only check names both releases" \
+  out_has "the manifest was rendered by release $TAG_B and the installed package is $TAG_C; nothing else differs"
+gen_op 0 ro "version-only release: generate --dry-run" generate --dry-run
+check "version-only dry run reports no changes" out_has "no changes"
+gen_op 0 ro "version-only release: generate writes nothing" generate
+check "version-only generate reports everything unchanged" out_has "created 0, updated 0, removed 0"
+check "version-only generate leaves no diff" test -z "$(git -C "$CONSUMER" status --porcelain)"
+check "manifest still reports $TAG_B" test "$(manifest_field "$CONSUMER/$MANIFEST" version)" = "$TAG_B"
+gen_op 0 ro "version-only release: generate --check again" generate --check
+check "repeated check keeps the note" out_has "installed package is $TAG_C"
+survives "after the version-only release"
+
 # --------------------------------------------------------- 8. commit accounting
 echo "== Commit accounting"
 subtree_commits=0
@@ -511,7 +542,7 @@ while IFS= read -r c; do
     generator_commits=$((generator_commits + 1))
   fi
 done < <(git -C "$CONSUMER" rev-list HEAD)
-check "exactly two subtree commits (add, pull) touch .ai-rules" test "$subtree_commits" -eq 2
+check "exactly three subtree commits (add, two pulls) touch .ai-rules" test "$subtree_commits" -eq 3
 check "no fixture commit touches .ai-rules" test "$other_unaccounted" -eq 0
 check "every other commit is a fixture commit (the generator made none)" test "$generator_commits" -eq 0
 
@@ -528,8 +559,8 @@ COMMITS="$(git -C "$CONSUMER" rev-list --count HEAD)"
 ELAPSED=$(($(date +%s) - START_TIME))
 echo
 echo "== Summary"
-printf '  snapshots:             %s -> %s (origin %s)\n' "$TAG_A" "$TAG_B" "$ORIGIN"
-printf '  consumer commits:      %s (2 subtree merges, rest fixtures and squashes)\n' "$COMMITS"
+printf '  snapshots:             %s -> %s -> %s (origin %s)\n' "$TAG_A" "$TAG_B" "$TAG_C" "$ORIGIN"
+printf '  consumer commits:      %s (3 subtree merges, rest fixtures and squashes)\n' "$COMMITS"
 printf '  regeneration:          %s\n' "${REGEN_SUMMARY:-unknown}"
 printf '  paths changed in tree: %s\n' "$REGEN_FILES"
 printf '  assertions:            %s passed, %s failed\n' "$PASS" "$FAIL"

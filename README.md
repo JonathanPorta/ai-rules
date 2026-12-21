@@ -146,8 +146,9 @@ review requirement.
 # Render from the config you already have
 .ai-rules/install.sh generate
 
-# Report drift without changing anything (exit 1 when files differ), or
-# preview the diffs without writing
+# Report drift without changing anything (exit 1 when files differ; a newer
+# release that changes nothing else only adds a note), or preview the diffs
+# without writing
 .ai-rules/install.sh generate --check
 .ai-rules/install.sh generate --dry-run
 ```

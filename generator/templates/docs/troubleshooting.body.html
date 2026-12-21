@@ -7,7 +7,7 @@
 <caption>Exit codes for init and generate</caption>
 <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th><th scope="col">What to do</th></tr></thead>
 <tbody>
-<tr><th scope="row"><code>0</code></th><td>Success, or a clean <code>--check</code>.</td><td>Nothing.</td></tr>
+<tr><th scope="row"><code>0</code></th><td>Success, or a clean <code>--check</code>. This includes a <code>--check</code> that notes only a newer release.</td><td>Nothing.</td></tr>
 <tr><th scope="row"><code>1</code></th><td>Drift detected under <code>--check</code>. Nothing was changed.</td><td>Review the listed paths, then run <code>generate</code>.</td></tr>
 <tr><th scope="row"><code>2</code></th><td>Invalid input or usage: a bad value, an unknown or duplicate key, conflicting choices or contradictory flags. Raised before any write.</td><td>Fix the input named in the diagnostic.</td></tr>
 <tr><th scope="row"><code>3</code></th><td>Blocked write, unsafe overwrite, missing runtime or an I/O failure.</td><td>Follow the message; see the sections below.</td></tr>
@@ -33,8 +33,8 @@
 {{diag_file_unknown}}
 <div class="measure">
 <h2>Drift and unsafe overwrite</h2>
-<p><strong>Drift</strong> means the files on disk differ from what the config would generate: someone edited a generated file, deleted one, or the package or config changed since the last run. <code>generate --check</code> lists the differences, gives a repair command and exits <code>1</code>. It never repairs.</p>
-<p>A leftover recovery journal is handled by its state. A valid one is reported as drift by <code>generate --check</code> (exit <code>1</code>) and completed by <code>generate</code>. An unusable one, which is unreadable or fails validation, makes <code>generate</code>, <code>generate --check</code> and <code>generate --dry-run</code> all exit <code>3</code> with instructions, and nothing is changed.</p>
+<p><strong>Drift</strong> means the files on disk differ from what the config would generate: someone edited a generated file, deleted one, or the package or config changed since the last run. <code>generate --check</code> lists the differences, gives a repair command and exits <code>1</code>. It never repairs. A newer package release that changes nothing else is not drift: the check exits <code>0</code> and prints a note on stderr, and <code>generate</code> writes nothing.</p>
+<p>A leftover recovery journal is handled by its state. A valid one is reported as drift by <code>generate --check</code> (exit <code>1</code>) and completed by <code>generate</code>. An unusable one, which is unreadable or fails validation, makes <code>generate</code>, <code>generate --check</code> and <code>generate --dry-run</code> all exit <code>3</code> with instructions, and nothing is changed. The journal is trusted as written by an earlier run of this tool in this repository; it is not authenticated.</p>
 <p>An <strong>unsafe overwrite</strong> is different. The generator refuses to replace content you edited inside a managed region, a destination that is not the expected type, or anything it does not own. The same changed region can report drift in check mode and refuse replacement on apply.</p>
 <p>To recover from drift:</p>
 </div>

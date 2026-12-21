@@ -19,7 +19,7 @@
 {{update_block}}
 <div class="measure">
 <ol>
-<li><code>generate --check</code> lists what the new package would change and exits <code>1</code> when there is drift. It writes nothing.</li>
+<li><code>generate --check</code> lists what the new package would change and exits <code>1</code> when there is drift. It writes nothing. A release that changes none of your generated output is not drift: the check exits <code>0</code> and a note on stderr names the release that last rendered the files.</li>
 <li><code>generate --dry-run</code> shows the unified diffs, including removals.</li>
 <li><code>generate</code> applies them. Only previously owned, unmodified outputs that are no longer selected are removed. Re-running it with the same inputs changes nothing.</li>
 </ol>
@@ -27,7 +27,7 @@
 <h2>Versions</h2>
 <ul>
 <li>The config <code>version</code> selects the schema and its defaults. It is independent of the release tag of this repository, and it changes only when the config format changes incompatibly.</li>
-<li>The release tag follows the package. A new tag can change generated text; it does not change what your config means.</li>
+<li>The release tag follows the package. A new tag can change generated text; it does not change what your config means. The version in the manifest is the release that last rendered your files. After a release that changes only the version, <code>generate</code> changes nothing, and the recorded version advances the next time a regeneration writes a file.</li>
 <li>The legacy <code>install.sh</code> and <code>setup.sh</code> commands keep working and keep their exit codes.</li>
 </ul>
 <p>If something differs after an update, see <a href="../troubleshooting/index.html">troubleshooting</a>.</p>

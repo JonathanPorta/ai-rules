@@ -152,11 +152,20 @@ def source_version(package_root: Path) -> Optional[str]:
     return None
 
 
+_RELEASE_TAG_RE = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
+
+
+def is_release_tag(value: Any) -> bool:
+    """True for a release tag as the release workflow writes it: ``v<major>.<minor>.<patch>``."""
+    return isinstance(value, str) and _RELEASE_TAG_RE.fullmatch(value) is not None
+
+
 def build_manifest(desired: FileMap, config: Dict[str, Any], package_root: Path,
-                   entries: List[Dict[str, Any]]) -> bytes:
+                   entries: List[Dict[str, Any]], version: Optional[str] = None) -> bytes:
+    """The manifest bytes; ``version`` replaces the package's own release tag (used to compare manifests)."""
     document = {
         "format": MANIFEST_FORMAT,
-        "source": {"version": source_version(package_root), "digest": source_digest(desired)},
+        "source": {"version": version or source_version(package_root), "digest": source_digest(desired)},
         "config_digest": config_digest(config),
         "entries": sorted(entries, key=lambda e: e["path"]),
     }
