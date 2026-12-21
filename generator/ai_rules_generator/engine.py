@@ -157,7 +157,7 @@ def _conflict_lines(plan: Plan) -> str:
 
 def run_engine(mode: str, *, catalog: Any, resolved: Any, consumer_root: Path, package_root: Path,
                config_save: Optional[ConfigSave] = None, stdout: TextIO, stderr: TextIO,
-               config_input: Optional[ConfigInput] = None, repair_options: Sequence[str] = ()) -> int:
+               config_input: Optional[ConfigInput] = None, repair_options: Sequence[str] = (), warn_ignored_paths: bool = True) -> int:
     root = str(consumer_root)
     desired = render(catalog, Path(package_root), resolved.config)
     old = load_manifest(Path(consumer_root), Path(package_root))
@@ -186,7 +186,8 @@ def run_engine(mode: str, *, catalog: Any, resolved: Any, consumer_root: Path, p
     managed = set(desired) | {MANIFEST_REL}
     if config_save is not None:
         managed.add(os.path.relpath(str(config_save.path), root))
-    warn_ignored(Path(consumer_root), managed, stderr)
+    if warn_ignored_paths:
+        warn_ignored(Path(consumer_root), managed, stderr)
 
     if mode == "dry-run":
         if journal:

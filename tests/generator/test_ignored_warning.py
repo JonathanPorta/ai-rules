@@ -150,6 +150,51 @@ class WarningTest(WarningBase):
         self.assertEqual(found[0].line, "1")
 
 
+class InteractiveInitTest(WarningBase):
+    WARNING = "warning: git ignores these generated paths"
+
+    def setUp(self):
+        super().setUp()
+        (self.root / "ai-rules.yaml").unlink()
+
+    def init(self, answers):
+        real = subprocess.run
+        calls = []
+
+        def counting(cmd, *args, **kwargs):
+            if cmd[:2] == ["git", "check-ignore"]:
+                calls.append(cmd)
+            return real(cmd, *args, **kwargs)
+
+        fake = types.SimpleNamespace(run=counting, PIPE=subprocess.PIPE, SubprocessError=subprocess.SubprocessError)
+        with mock.patch.object(gitignored, "subprocess", fake):
+            result = E.gen(self.root, ["init"], stdin=answers, tty=True, env=self.env)
+        return result, calls
+
+    def test_confirmed_init_warns_once_before_the_prompt_and_runs_git_once(self):
+        (code, out, err), calls = self.init("y\ny\n")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(err.count(self.WARNING), 1)
+        self.assertEqual(len(calls), 1)
+        self.assertTrue((self.root / "ai-rules.yaml").exists())
+
+    def test_declined_init_warns_once_and_writes_nothing(self):
+        before = E.tree(self.root)
+        (code, out, err), calls = self.init("y\nn\n")
+        self.assertEqual(code, 2)
+        self.assertEqual(err.count(self.WARNING), 1)
+        self.assertIn("nothing was written", err)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(E.tree(self.root), before)
+
+    def test_init_yes_and_dry_run_still_warn_once(self):
+        for argv in (["init", "--yes"], ["init", "--dry-run", "--yes"]):
+            other = E.make_consumer(self.base, "r-%d" % len(argv))
+            code, _, err = E.gen(other, argv, env=self.env)
+            self.assertEqual(code, 0, err)
+            self.assertEqual(err.count(self.WARNING), 1, argv)
+
+
 class ParserTest(unittest.TestCase):
     def test_negated_pattern_is_not_reported(self):
         raw = b"a.gitignore\x002\x00!/.claude/skills\x00.claude/skills/x\x00" \
