@@ -20,6 +20,7 @@ import unittest
 from pathlib import Path
 
 from tests.generator import engine_support as E
+from tests.generator.test_writer_lock import BUSY, Holder
 
 RUN_SH = E.ROOT / "generator" / "run.sh"
 TIMEOUT = 20
@@ -29,6 +30,7 @@ OFFER_LINES = (
     "It is stored outside this repository, in ",
 )
 PROMPT = "Create it now? [y/N] "
+WRITE = "Write the config and the generated files? [y/N] "
 MISSING = "the generator environment is missing for Python"
 FAILED = "ai-rules generator: the generator environment could not be created (see the output above)."
 FAILED_2 = "ai-rules generator: Nothing in this repository was changed. When the network is available, run:"
@@ -364,6 +366,45 @@ class SetupFailure(Base):
         done = self.run_plain("--setup")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(self.venvs(), [])
+
+
+class BusyWriter(Base):
+    def untracked_and_ignored(self):
+        return subprocess.run(["git", "-C", str(self.root), "status", "--porcelain", "--ignored"],
+                              stdout=subprocess.PIPE, universal_newlines=True).stdout
+
+    def test_accepted_offer_then_a_busy_writer_changes_nothing_and_the_retry_needs_no_offer(self):
+        ignored_before = self.untracked_and_ignored()
+        t = self.term("init")
+        t.read_until(PROMPT)
+        t.send("y\n")
+        t.read_until("Accept all current values?")
+        self.assertEqual(len(self.ready_venvs()), 1)  # the environment lives outside the consumer
+        t.send("y\n")
+        t.read_until(WRITE)
+        holder = Holder(self.root)  # another writer takes the lock after the preview, before apply
+        self.addCleanup(holder.stop)
+        t.send("y\n")
+        code = t.finish()
+        self.assertEqual(code, 3, t.text)
+        self.assertIn(BUSY, t.text.replace("\n", " ").replace("ai-rules generator: ", ""))
+        self.assert_consumer_untouched()
+        self.assertEqual(self.untracked_and_ignored(), ignored_before)
+        self.assertFalse((self.root / "ai-rules.yaml").exists())
+        self.assertFalse((self.root / ".ai-rules-generated").exists())
+        calls = self.calls()
+        holder.release()
+        again = self.term("init")
+        again.read_until("Accept all current values?")
+        self.assertNotIn(PROMPT, again.text)
+        again.send("y\n")
+        again.read_until(WRITE)
+        again.send("y\n")
+        self.assertEqual(again.finish(), 0, again.text)
+        self.assertNotIn(PROMPT, again.text)
+        self.assertEqual(self.calls(), calls)  # no second setup
+        self.assertTrue((self.root / "ai-rules.yaml").exists())
+        self.assertTrue((self.root / ".ai-rules-generated" / "AGENTS.md").exists())
 
 
 class RealPipOffline(Base):
