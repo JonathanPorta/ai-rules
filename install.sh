@@ -449,6 +449,14 @@ elif [[ -f "$VERSION_FILE" ]]; then
     info "[dry-run] no changes were made."
   else
     info "Update complete: ${INSTALLED_TAG} → ${LATEST_TAG}"
+    # Mirror the generator's config discovery for a ${PREFIX} directory (ai_rules_generator/configio.py).
+    for _cfg in ai-rules.yaml ai-rules.yml ai-rules.json; do
+      if [[ -f "$_cfg" ]]; then
+        info "This repository uses the rules generator (${_cfg}). Regenerate so the generated files match ${LATEST_TAG}:"
+        info "  ${PREFIX}/install.sh generate"
+        break
+      fi
+    done
   fi
 
 else
