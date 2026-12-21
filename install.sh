@@ -412,8 +412,11 @@ if [[ ! -d "$PREFIX" ]]; then
     info "  1. Run: ${PREFIX}/install.sh init"
     info "     The first run offers to create the generator environment (one download)."
     info "  2. Commit ai-rules.yaml and the generated files"
-    info "  3. Read ${PREFIX}/AGENTS.md to understand the rules"
+    info "  3. Read AGENTS.md at the repository root; it points agents to the"
+    info "     generated dispatcher .ai-rules-generated/AGENTS.md"
+    info ""
     info "  Legacy platform stubs instead: ${PREFIX}/setup.sh --platforms cursor,windsurf,copilot"
+    info "  (the stubs point at ${PREFIX}/AGENTS.md, the package defaults)"
   fi
 
 elif [[ -f "$VERSION_FILE" ]]; then
