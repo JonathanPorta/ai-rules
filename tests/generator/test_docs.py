@@ -234,6 +234,11 @@ class IgnoredPathTest(DocsTestBase):
         self.assertIn("generate --check", section)
         self.assertNotIn("\u2014", section)
 
+    def test_troubleshooting_says_the_generator_warns_without_changing_the_exit_code(self) -> None:
+        text = html.unescape(re.sub(r"<[^>]+>", "", self.section()))
+        self.assertIn("print a warning on stderr when Git ignores a path they manage", text)
+        self.assertIn("never changes the exit code", text)
+
     def fix_line(self) -> str:
         code = html.unescape("".join(re.findall(r"<pre[^>]*><code>(.*?)</code></pre>", self.section(), re.S)))
         return next(line for line in code.splitlines() if line.startswith("printf "))

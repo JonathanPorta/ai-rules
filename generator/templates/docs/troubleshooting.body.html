@@ -48,6 +48,7 @@
 
 <h3 id="ignored-path">Git ignores a generated path</h3>
 <p>At commit time, <code>git add</code> says that a path is ignored and exits <code>1</code>. It still stages everything else, so the commit succeeds and <code>git status</code> looks clean. In a fresh clone, <code>generate --check</code> then exits <code>1</code> and reports a missing link, such as <code>.claude/skills</code>.</p>
+<p><code>generate</code>, <code>generate --dry-run</code> and <code>generate --check</code> print a warning on stderr when Git ignores a path they manage. It names each path and the rule that matched. The warning never changes the exit code or the output on stdout.</p>
 <p>An ignore rule covers a generated path. It is often in your global ignore file, which is the file named by <code>core.excludesFile</code>. To find the rule:</p>
 </div>
 {{ignore_find_block}}

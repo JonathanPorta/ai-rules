@@ -338,8 +338,8 @@ def _run(args: argparse.Namespace, catalog: Catalog, *, stdin: TextIO, stdout: T
                 "rewrite %s. Review the diff above and run 'init' without --yes from a terminal" % name)
         config_save = ConfigSave(path=target, content=content, existed=existed, preimage=preimage)
 
-    def engine(mode: str) -> int:
-        return run_engine(mode, catalog=catalog, resolved=final, consumer_root=root, package_root=package_root,
+    def engine(mode: str, warn: bool = True) -> int:
+        return run_engine(mode, warn_ignored_paths=warn, catalog=catalog, resolved=final, consumer_root=root, package_root=package_root,
                           config_save=config_save, stdout=stdout, stderr=stderr,
                           config_input=ConfigInput(path=target, content=preimage, link=target_link))
 
@@ -357,7 +357,8 @@ def _run(args: argparse.Namespace, catalog: Catalog, *, stdin: TextIO, stdout: T
         if reply not in ("y", "yes"):
             stderr.write("cancelled; nothing was written\n")
             return EXIT_USAGE
-    return engine("apply")
+    # The interactive preview already printed the ignored-path warning; do not repeat it after confirmation.
+    return engine("apply", warn=not interactive)
 
 
 def main(argv: Optional[List[str]] = None, *, stdin: Optional[TextIO] = None, stdout: Optional[TextIO] = None,
