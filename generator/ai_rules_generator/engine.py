@@ -28,6 +28,7 @@ from typing import Any, Optional, Sequence, TextIO
 from .apply import execute, load_journal, recover
 from .errors import EXIT_BLOCKED, EXIT_DRIFT, EXIT_OK, BlockedError
 from .gitignored import warn_ignored
+from .lock import Busy, writer_lock
 from .manifest import JOURNAL_REL, MANIFEST_REL, load_manifest
 from .plan import UNCHANGED, Plan, build_plan
 from .render import ITEM_RE, render
@@ -158,6 +159,26 @@ def _conflict_lines(plan: Plan) -> str:
 def run_engine(mode: str, *, catalog: Any, resolved: Any, consumer_root: Path, package_root: Path,
                config_save: Optional[ConfigSave] = None, stdout: TextIO, stderr: TextIO,
                config_input: Optional[ConfigInput] = None, repair_options: Sequence[str] = (), warn_ignored_paths: bool = True) -> int:
+    if mode != "apply":
+        return _run_engine(mode, catalog=catalog, resolved=resolved, consumer_root=consumer_root, package_root=package_root,
+                           config_save=config_save, stdout=stdout, stderr=stderr, config_input=config_input,
+                           repair_options=repair_options, warn_ignored_paths=warn_ignored_paths)
+    # A writer owns the consumer from before crash recovery until everything is done, so a second
+    # writer can never mistake a live run's journal for an interrupted one.
+    try:
+        with writer_lock(str(consumer_root), stderr):
+            return _run_engine(mode, catalog=catalog, resolved=resolved, consumer_root=consumer_root, package_root=package_root,
+                               config_save=config_save, stdout=stdout, stderr=stderr, config_input=config_input,
+                               repair_options=repair_options, warn_ignored_paths=warn_ignored_paths)
+    except Busy:
+        stderr.write("blocked: another ai-rules run is writing to this repository; nothing was changed. "
+                     "Wait for it to finish, then run the command again.\n")
+        return EXIT_BLOCKED
+
+
+def _run_engine(mode: str, *, catalog: Any, resolved: Any, consumer_root: Path, package_root: Path,
+                config_save: Optional[ConfigSave], stdout: TextIO, stderr: TextIO,
+                config_input: Optional[ConfigInput], repair_options: Sequence[str], warn_ignored_paths: bool) -> int:
     root = str(consumer_root)
     desired = render(catalog, Path(package_root), resolved.config)
     old = load_manifest(Path(consumer_root), Path(package_root))
