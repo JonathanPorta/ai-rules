@@ -10,11 +10,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from unittest import mock
 
-from ai_rules_generator import cli, engine
+from ai_rules_generator import cli, engine, lock
 from ai_rules_generator.manifest import JOURNAL_REL
 from tests.generator import engine_support as E
 from tests.generator import inputs_support as S
@@ -22,21 +22,20 @@ from tests.generator.engine_support import ROOT
 
 BUSY = ("blocked: another ai-rules run is writing to this repository; nothing was changed. "
         "Wait for it to finish, then run the command again.")
-NO_LOCK = "warning: this filesystem does not support locking; overlapping runs are not prevented"
 CRASH = {"AI_RULES_FAIL_AFTER": "5", "AI_RULES_SKIP_ROLLBACK": "1"}
 TIMEOUT = 30
 
 HOLDER = (
     "import sys\n"
     "from ai_rules_generator.lock import writer_lock\n"
-    "with writer_lock(sys.argv[1], sys.stderr):\n"
+    "with writer_lock(sys.argv[1]):\n"
     "    sys.stdout.write('held\\n'); sys.stdout.flush()\n"
     "    sys.stdin.read()\n")
 PROBE = (
     "import sys\n"
     "from ai_rules_generator.lock import Busy, writer_lock\n"
     "try:\n"
-    "    with writer_lock(sys.argv[1], sys.stderr):\n"
+    "    with writer_lock(sys.argv[1]):\n"
     "        print('free')\n"
     "except Busy:\n"
     "    print('busy')\n")
@@ -216,17 +215,92 @@ class InteractiveInit(Base):
         self.assertEqual(probe(self.root), "free")
 
 
-class Fallbacks(Base):
-    def test_no_lock_support_warns_once_and_proceeds(self):
-        with mock.patch("fcntl.flock", side_effect=OSError(errno.ENOLCK, "no locks")):
-            code, out, err = E.gen(self.root, ["generate"])
-        self.assertEqual(code, 0, err)
-        self.assertEqual(err.count(NO_LOCK), 1, err)
+@contextmanager
+def unavailable(kind, root):
+    """Make the writer lock impossible to establish, in one of four ways."""
+    real_open = os.open
+    if kind == "enolck":
+        patch = mock.patch("fcntl.flock", side_effect=OSError(errno.ENOLCK, "no locks"))
+    elif kind == "ebadf":
+        patch = mock.patch("fcntl.flock", side_effect=OSError(errno.EBADF, "bad descriptor"))
+    elif kind == "open":
+        def deny(path, *args, **kwargs):
+            if isinstance(path, (str, os.PathLike)) and os.path.realpath(path) == os.path.realpath(root):
+                raise OSError(errno.EACCES, "denied")
+            return real_open(path, *args, **kwargs)
+        patch = mock.patch.object(lock.os, "open", deny)
+    else:
+        patch = mock.patch.object(lock, "fcntl", None)
+    with patch:
+        yield
 
+
+KINDS = ("enolck", "ebadf", "open", "nofcntl")
+
+
+class LockUnavailable(Base):
+    """Entry used: ``cli.main`` in-process through ``E.gen``."""
+
+    def run_refused(self, kind, env=None):
+        calls = []
+        wrapped = {}
+        for name in ("recover", "execute"):
+            real = getattr(engine, name)
+            wrapped[name] = (lambda real, name: lambda *a, **k: calls.append(name) or real(*a, **k))(real, name)
+        before = self.snap()
+        with unavailable(kind, self.root), mock.patch.multiple(engine, **wrapped):
+            code, out, err = E.gen(self.root, ["generate"], env=env)
+        return code, err, calls, before
+
+    def check_refused(self, kind, env=None):
+        code, err, calls, before = self.run_refused(kind, env)
+        self.assertEqual(code, 3, err)
+        lines = err.strip().splitlines()
+        self.assertEqual(len(lines), 1, err)
+        self.assertTrue(lines[0].startswith("blocked: cannot lock this repository for writing ("), err)
+        self.assertIn("nothing was changed", lines[0])
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(calls, [])
+        self.assertEqual(self.snap(), before)
+        self.assertEqual(probe(self.root), "free")
+
+    def test_pending_changes_are_not_written(self):
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                self.check_refused(kind)
+
+    def test_leftover_journal_is_not_recovered(self):
+        self.assertEqual(E.gen(self.root, ["generate"], env=CRASH)[0], 3)
+        self.assertTrue((self.root / JOURNAL_REL).exists())
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                self.check_refused(kind)
+
+    def test_init_yes_is_refused(self):
+        before = self.snap()
+        with unavailable("enolck", self.root):
+            code, out, err = E.gen(self.root, ["init", "--yes"])
+        self.assertEqual(code, 3, err)
+        self.assertIn("blocked: cannot lock this repository for writing (", err)
+        self.assertEqual(self.snap(), before)
+
+    def test_read_only_modes_still_work(self):
+        modes = [["generate", "--check"], ["generate", "--dry-run"], ["generate", "--print-config"]]
+        normal = [E.gen(self.root, m)[:2] for m in modes]
+        for kind in KINDS:
+            with self.subTest(kind=kind), unavailable(kind, self.root):
+                self.assertEqual([E.gen(self.root, m)[:2] for m in modes], normal)
+
+    def test_uncontended_writer_still_succeeds(self):
+        code, out, err = E.gen(self.root, ["generate"])
+        self.assertEqual((code, err), (0, ""))
+
+
+class Fallbacks(Base):
     def test_nothing_is_left_behind(self):
         other = E.make_consumer(Path(self.tmp.name), "second")
         self.assertEqual(E.gen(self.root, ["generate"])[0], 0)
-        with mock.patch.object(engine, "writer_lock", lambda root, stderr: nullcontext()):
+        with mock.patch.object(engine, "writer_lock", lambda root: nullcontext()):
             self.assertEqual(E.gen(other, ["generate"])[0], 0)
         self.assertEqual(E.tree(self.root), E.tree(other))
 

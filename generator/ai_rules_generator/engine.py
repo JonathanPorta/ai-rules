@@ -28,7 +28,7 @@ from typing import Any, Optional, Sequence, TextIO
 from .apply import execute, load_journal, recover
 from .errors import EXIT_BLOCKED, EXIT_DRIFT, EXIT_OK, BlockedError
 from .gitignored import warn_ignored
-from .lock import Busy, writer_lock
+from .lock import Busy, Unavailable, writer_lock
 from .manifest import JOURNAL_REL, MANIFEST_REL, load_manifest
 from .plan import UNCHANGED, Plan, build_plan
 from .render import ITEM_RE, render
@@ -166,13 +166,17 @@ def run_engine(mode: str, *, catalog: Any, resolved: Any, consumer_root: Path, p
     # A writer owns the consumer from before crash recovery until everything is done, so a second
     # writer can never mistake a live run's journal for an interrupted one.
     try:
-        with writer_lock(str(consumer_root), stderr):
+        with writer_lock(str(consumer_root)):
             return _run_engine(mode, catalog=catalog, resolved=resolved, consumer_root=consumer_root, package_root=package_root,
                                config_save=config_save, stdout=stdout, stderr=stderr, config_input=config_input,
                                repair_options=repair_options, warn_ignored_paths=warn_ignored_paths)
     except Busy:
         stderr.write("blocked: another ai-rules run is writing to this repository; nothing was changed. "
                      "Wait for it to finish, then run the command again.\n")
+        return EXIT_BLOCKED
+    except Unavailable as exc:
+        stderr.write("blocked: cannot lock this repository for writing (%s); nothing was changed. "
+                     "The filesystem may not support locks; run the command from a checkout on a local disk.\n" % exc.reason)
         return EXIT_BLOCKED
 
 
