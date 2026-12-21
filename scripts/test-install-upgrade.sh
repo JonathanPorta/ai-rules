@@ -181,6 +181,7 @@ expect_rc() { # expect_rc <rc> <description> <command...>
 }
 
 out_has() { grep -qF -- "$1" "$OUT"; }
+out_lacks() { ! grep -qF -- "$1" "$OUT"; }
 file_has() { grep -qF -- "$2" "$WD/$1"; }
 file_lacks() { ! grep -qF -- "$2" "$WD/$1"; }
 
@@ -414,16 +415,34 @@ survives "after the dirty-tree checks"
 # ------------------------------------------------------------------ 6. pull B
 echo "== Upgrade to $TAG_B with install.sh"
 export AI_RULES_LATEST_TAG="$TAG_B"
+expect_rc 0 "install.sh --dry-run previews $TAG_B" ./.ai-rules/install.sh --dry-run
+check "dry run with a config prints no regenerate hint" out_lacks "Regenerate so the generated files match"
 expect_rc 0 "install.sh pulls $TAG_B" ./.ai-rules/install.sh
 check "install.sh reported the update" out_has "Update complete: $TAG_A"
+check "update with ai-rules.yaml prints the regenerate hint" \
+  out_has "This repository uses the rules generator (ai-rules.yaml). Regenerate so the generated files match $TAG_B:"
+check "regenerate hint names the generate command" out_has "  .ai-rules/install.sh generate"
 check ".ai-rules/.version reports $TAG_B" grep -qx "tag=$TAG_B" "$CONSUMER/.ai-rules/.version"
 check "the pull left the consumer clean" test -z "$(git -C "$CONSUMER" status --porcelain)"
 check "package rule text is now B" file_has ".ai-rules/$RULE_FILE" "(snapshot B rule text)"
 expect_rc 0 "install.sh --check reports up to date" ./.ai-rules/install.sh --check
 check "install.sh --check says up to date" out_has "up to date"
+expect_rc 0 "install.sh again is already up to date" ./.ai-rules/install.sh
+check "already up to date prints no regenerate hint" out_lacks "Regenerate so the generated files match"
 survives "after pulling $TAG_B"
 check "manifest still reflects $TAG_A before regeneration" \
   test "$(manifest_field "$CONSUMER/$MANIFEST" version)" = "$TAG_A"
+
+# An update in a repository without a generator config keeps today's output.
+WD="$CONSUMER2"
+rm -rf "$CONSUMER2/ai-rules.yaml" "$CONSUMER2/.ai-rules-generated"
+commit_all "fixture: drop the generator config"
+check "second consumer is clean without a config" test -z "$(git -C "$CONSUMER2" status --porcelain)"
+expect_rc 0 "second consumer without a config: install.sh pulls $TAG_B" ./.ai-rules/install.sh
+check "second consumer without a config reported the update" out_has "Update complete: $TAG_A"
+check "update without a config prints no regenerate hint" out_lacks "Regenerate so the generated files match"
+check "update without a config does not mention the generator" out_lacks "rules generator"
+WD="$CONSUMER"
 
 # ---------------------------------------------------------- 7. drift and regenerate
 echo "== Drift, regeneration and repeat"
