@@ -32,8 +32,10 @@ from .manifest import (
     Manifest,
     allowed_destination,
     build_manifest,
+    is_release_tag,
     path_problem,
     sha256_bytes,
+    source_version,
 )
 
 LEGACY_MARKER = "<!-- ai-rules-reference -->"
@@ -220,6 +222,7 @@ class Plan:
     entries: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     notes: List[str] = field(default_factory=list)
     preconditions: List[Tuple[str, str, str]] = field(default_factory=list)  # (abs path, rel path, expected state)
+    release_note: Optional[Tuple[str, str]] = None  # (recorded, installed) when only the release tag differs
 
     @property
     def conflicts(self) -> List[Action]:
@@ -233,7 +236,7 @@ class Plan:
     def drifted(self) -> List[Action]:
         return [a for a in self.actions if a.action != UNCHANGED]
 
-    def manifest_bytes(self, outcomes: Optional[Dict[str, str]] = None) -> bytes:
+    def manifest_bytes(self, outcomes: Optional[Dict[str, str]] = None, version: Optional[str] = None) -> bytes:
         """The manifest for the planned end state; ``outcomes`` maps a path to ``"copy"``."""
         entries = []
         for path, entry in self.entries.items():
@@ -242,7 +245,7 @@ class Plan:
                 entry = {"path": path, "kind": "copy", "sha256": sha256_bytes(self.desired[src].content),
                          "copy_of": src}
             entries.append(entry)
-        return build_manifest(self.desired, self.config, self.package_root, entries)
+        return build_manifest(self.desired, self.config, self.package_root, entries, version)
 
     def render_preview(self) -> str:
         out: List[str] = []
@@ -706,6 +709,24 @@ def config_state(path: str) -> str:
     return fingerprint(path)
 
 
+def _release_only(plan: Plan, recorded_bytes: bytes, copies: Dict[str, str]) -> Optional[Tuple[str, str]]:
+    """``(recorded, installed)`` when the recorded manifest differs from the planned one in nothing but the
+    release tag: every other action is unchanged, both tags are valid and differ, and the planned manifest with
+    the recorded tag substituted is byte-identical to the recorded file. Anything else is ``None``."""
+    if any(a.action != UNCHANGED for a in plan.actions):
+        return None
+    try:
+        recorded = json.loads(recorded_bytes.decode("utf-8"))["source"]["version"]
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
+    installed = source_version(plan.package_root)
+    if not (is_release_tag(recorded) and is_release_tag(installed)) or recorded == installed:
+        return None
+    if plan.manifest_bytes(copies, version=recorded) != recorded_bytes:
+        return None
+    return recorded, installed
+
+
 def build_plan(consumer_root: Path, desired: FileMap, old_manifest: Optional[Manifest], config_save: Any = None,
                *, package_root: Optional[Path] = None, config: Optional[Dict[str, Any]] = None,
                force_copy: bool = False, config_input: Any = None) -> Plan:
@@ -772,8 +793,8 @@ def build_plan(consumer_root: Path, desired: FileMap, old_manifest: Optional[Man
                        "content, then rerun" % rel))
     manifest_abs = os.path.join(root, MANIFEST_REL)
     mpre = fingerprint(manifest_abs)
-    mbytes = plan.manifest_bytes({p: "copy" for p, a in [(a.path, a) for a in plan.actions]
-                                  if force_copy and a.is_link_op and a.copy_source})
+    copies = {a.path: "copy" for a in plan.actions if force_copy and a.is_link_op and a.copy_source}
+    mbytes = plan.manifest_bytes(copies)
     mproblem = _parent_problem(root, MANIFEST_REL)
     if mproblem:
         plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action=CONFLICT, reason=mproblem,
@@ -785,9 +806,17 @@ def build_plan(consumer_root: Path, desired: FileMap, old_manifest: Optional[Man
         plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action=UNCHANGED, reason="up to date",
                                    abs=manifest_abs, old_bytes=mbytes, new_bytes=mbytes, pre=mpre, mode=0o644))
     elif mpre.startswith("file:"):
-        plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action="update", reason="manifest stale",
-                                   abs=manifest_abs, old_bytes=_read(manifest_abs), new_bytes=mbytes, pre=mpre,
-                                   mode=stat.S_IMODE(os.lstat(manifest_abs).st_mode)))
+        recorded = _read(manifest_abs)
+        plan.release_note = _release_only(plan, recorded, copies)
+        if plan.release_note:
+            # Only the release that last rendered these files differs: keep the recorded manifest as it is.
+            plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action=UNCHANGED, reason="up to date",
+                                       abs=manifest_abs, old_bytes=recorded, new_bytes=recorded, pre=mpre,
+                                       mode=stat.S_IMODE(os.lstat(manifest_abs).st_mode)))
+        else:
+            plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action="update", reason="manifest stale",
+                                       abs=manifest_abs, old_bytes=recorded, new_bytes=mbytes, pre=mpre,
+                                       mode=stat.S_IMODE(os.lstat(manifest_abs).st_mode)))
     else:
         plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action=CONFLICT,
                                    reason="the manifest path is not a regular file", abs=manifest_abs, pre=mpre))

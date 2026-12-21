@@ -229,6 +229,9 @@ def _run_engine(mode: str, *, catalog: Any, resolved: Any, consumer_root: Path, 
         drift = plan.drifted
         if not drift and not journal:
             stdout.write("ok: generated files, managed blocks, links and manifest match the config\n")
+            if plan.release_note:
+                stderr.write("notice: the manifest was rendered by release %s and the installed package is %s; "
+                             "nothing else differs (no action needed)\n" % plan.release_note)
             return EXIT_OK
         stdout.write("drift detected:\n")
         if journal:
