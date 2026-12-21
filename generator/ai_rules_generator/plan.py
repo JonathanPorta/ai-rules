@@ -805,17 +805,18 @@ def build_plan(consumer_root: Path, desired: FileMap, old_manifest: Optional[Man
     elif mpre == "file:" + sha256_bytes(mbytes):
         plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action=UNCHANGED, reason="up to date",
                                    abs=manifest_abs, old_bytes=mbytes, new_bytes=mbytes, pre=mpre, mode=0o644))
-    elif mpre.startswith("file:") and (note := _release_only(plan, _read(manifest_abs), copies)):
-        # Only the release that last rendered these files differs: keep the recorded manifest as it is.
-        plan.release_note = note
-        recorded = _read(manifest_abs)
-        plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action=UNCHANGED, reason="up to date",
-                                   abs=manifest_abs, old_bytes=recorded, new_bytes=recorded, pre=mpre,
-                                   mode=stat.S_IMODE(os.lstat(manifest_abs).st_mode)))
     elif mpre.startswith("file:"):
-        plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action="update", reason="manifest stale",
-                                   abs=manifest_abs, old_bytes=_read(manifest_abs), new_bytes=mbytes, pre=mpre,
-                                   mode=stat.S_IMODE(os.lstat(manifest_abs).st_mode)))
+        recorded = _read(manifest_abs)
+        plan.release_note = _release_only(plan, recorded, copies)
+        if plan.release_note:
+            # Only the release that last rendered these files differs: keep the recorded manifest as it is.
+            plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action=UNCHANGED, reason="up to date",
+                                       abs=manifest_abs, old_bytes=recorded, new_bytes=recorded, pre=mpre,
+                                       mode=stat.S_IMODE(os.lstat(manifest_abs).st_mode)))
+        else:
+            plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action="update", reason="manifest stale",
+                                       abs=manifest_abs, old_bytes=recorded, new_bytes=mbytes, pre=mpre,
+                                       mode=stat.S_IMODE(os.lstat(manifest_abs).st_mode)))
     else:
         plan.actions.append(Action(path=MANIFEST_REL, kind="manifest", action=CONFLICT,
                                    reason="the manifest path is not a regular file", abs=manifest_abs, pre=mpre))
