@@ -78,6 +78,9 @@ When all tasks are done:
 
 - **Validation before implementation.** Never write implementation code before
   defining how you will prove it works.
+- **Brief delegates by outcome.** When delegating, give the outcome, the
+  constraints and the closest counterexample before prescribing an
+  implementation, and leave the delegate free to challenge the premise.
 - **Observable proof over self-assessment.** Show test output, command results,
   or file state — not "it looks correct."
 - **Scope is sacred.** Do not add, remove, or modify acceptance criteria without

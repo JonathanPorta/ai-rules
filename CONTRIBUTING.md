@@ -569,10 +569,30 @@ it when you add a rule.
 
 ### Compatibility
 
-The shipping defaults are pinned to release v0.13.7 by the baseline fixtures
-in `tests/generator/fixtures/baseline/`. They were captured from that release,
-independently of the catalog, and `make check` compares them with the current
-tree: the rule list, the role prompts, the skills, the platform stubs and the
+The shipping defaults are pinned by the baseline fixtures in
+`tests/generator/fixtures/baseline/` to the revision named in
+`provenance.json`. Three constants in `tests/generator/baseline_extract.py`
+hold the pin: `PINNED_REVISION` (the commit the fixtures are captured from),
+`PINNED_TAG` (the release tag that resolves to that commit, or `None` when no
+tag names it yet) and `PINNED_VERSION` (the version that commit's `.version`
+carries). The pin started at release v0.13.7 and moves only with a visible
+change the maintainers approved. Such a change takes two pull requests,
+because its release tag does not exist until it merges:
+
+1. In the pull request that makes the change: commit the change, then set
+   `PINNED_REVISION` to that commit, `PINNED_TAG` to `None` and
+   `PINNED_VERSION` to that commit's version. Run
+   `python tests/generator/capture_baseline.py` after setting them: it
+   captures `PINNED_REVISION` and copies `PINNED_TAG` into `provenance.json`.
+   Say in the pull request that the baseline moved and why.
+2. After the squash merge and its release: set `PINNED_REVISION` to the
+   release commit, `PINNED_TAG` to the release tag and `PINNED_VERSION` to
+   that version, and capture again. Until then the commit of step 1 is not in
+   the history of `main`, and the tests that read the pinned revision skip
+   there, as they do in any clone that lacks the commit.
+
+The fixtures are captured from the pinned revision, independently of the
+catalog, and `make check` compares them with the current tree: the rule list, the role prompts, the skills, the platform stubs and the
 `AGENTS.md` lists. A change that moves them fails with:
 
 ```text

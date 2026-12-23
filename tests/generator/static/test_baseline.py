@@ -82,6 +82,31 @@ class BaselineTests(unittest.TestCase):
         data = json.loads(load_fixture("provenance.json"))
         self.assertEqual(data, {"revision": be.PINNED_REVISION, "tag": be.PINNED_TAG})
 
+    def test_pinned_tag_resolves_to_the_pinned_revision(self):
+        """A tag is recorded only when it names the pinned commit."""
+        if be.PINNED_TAG is None:
+            return  # the pin is a commit no release tag names yet
+        shown = subprocess.run(
+            ["git", "-C", ROOT, "rev-parse", "--verify", "--quiet",
+             "refs/tags/%s^{commit}" % be.PINNED_TAG],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        )
+        if shown.returncode != 0:
+            self.skipTest("tag %s is not in this clone" % be.PINNED_TAG)
+        self.assertEqual(
+            shown.stdout.decode("ascii").strip(), be.PINNED_REVISION,
+            "PINNED_TAG must resolve to PINNED_REVISION",
+        )
+
+    def test_pinned_version_is_the_pinned_revisions_own(self):
+        shown = subprocess.run(
+            ["git", "-C", ROOT, "show", "%s:.version" % be.PINNED_REVISION],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        )
+        if shown.returncode != 0:
+            self.skipTest("pinned commit %s is not in this clone" % be.PINNED_REVISION[:12])
+        self.assertIn("tag=%s\n" % be.PINNED_VERSION, shown.stdout.decode("utf-8"))
+
     def test_expected_rule_count(self):
         self.assertEqual(json.loads(load_fixture("rules.json"))["rule_count"], 23)
 

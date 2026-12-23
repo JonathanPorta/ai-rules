@@ -10,7 +10,8 @@
   ],
   "reviewer_inline_essentials": [
     "*Canonical checks (rule 07):* before running anything, inspect the repo's canonical command surface (`Makefile` targets, else the documented task runner or scripts, and what CI runs) and use it for test, lint, build, and check. Full Makefile-authoring detail is in [rules/07-command-surface.md](../rules/07-command-surface.md); read it only if the change adds or edits the command surface.",
-    "*Evidence standard (rules 04/05):* valid evidence is observable: a test command passing, CLI output, file state, type/lint/build exit codes, a query result. Reading the code and deciding it looks right, \"it compiles\", or \"no console errors\" is not validation. Do not rely on the implementer's self-reported results. Rerun safe checks independently. For [secret management](../rules/07-command-surface.md#secret-management) use fixtures and redacted evidence. Never repeat live provisioning, rotation or revocation to verify a change."
+    "*Evidence standard (rules 04/05):* valid evidence is observable: a test command passing, CLI output, file state, type/lint/build exit codes, a query result. Reading the code and deciding it looks right, \"it compiles\", or \"no console errors\" is not validation. Do not rely on the implementer's self-reported results. Rerun safe checks independently. For [secret management](../rules/07-command-surface.md#secret-management) use fixtures and redacted evidence. Never repeat live provisioning, rotation or revocation to verify a change.",
+    "*Deciding fact (`AGENTS.md`, \"Know the deciding fact before building the mechanism\"):* flag early, once, at the first review, a mechanism that has no fact separating a case it must pass from the closest case it must refuse; that is a design finding. Separate a genuine defect from a request for broader behavior, since review findings do not automatically become requirements."
   ],
   "reviewer_on_demand_triggers": [
     {

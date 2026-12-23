@@ -9,6 +9,7 @@
     "Scope is sacred.",
     "Plan scales to scope.",
     "Preserve what you learn.",
+    "Know the deciding fact before building the mechanism.",
     "Design the state machine, not just the hero screen."
   ],
   "domain_rule_sets": [
@@ -160,5 +161,5 @@
       "title": "Phase-Gate Audits"
     }
   ],
-  "sha256": "6daa59f5d989f967d31ae5f3b196fe3ffe0bd190d7752eec6f67f8aeeba140a1"
+  "sha256": "b492da421f92a65a85d581ca68c622ec2fe6aad0779aabcfb718537923fd5e55"
 }

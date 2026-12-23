@@ -62,6 +62,12 @@ holds this file, never under `.github/`.
   [secret management](../rules/07-command-surface.md#secret-management)
   use fixtures and redacted evidence. Never repeat live provisioning,
   rotation or revocation to verify a change.
+- *Deciding fact (`AGENTS.md`, "Know the deciding fact before building the
+  mechanism"):* flag early, once, at the first review, a mechanism that has no
+  fact separating a case it must pass from the closest case it must refuse;
+  that is a design finding. Separate a genuine defect from a request for
+  broader behavior, since review findings do not automatically become
+  requirements.
 
 **Load on demand (each only when its trigger is true):**
 
