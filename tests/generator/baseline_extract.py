@@ -26,13 +26,13 @@ import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
 # The commit the baseline fixtures are captured from.
-PINNED_REVISION = "631ec56878602a74d4a4341126010e6d369e3585"
+PINNED_REVISION = "741aeafc7c2f5150fc8d11cc0b6d988e069bc68c"
 # The release tag that resolves to PINNED_REVISION, or None while the pin is a
 # commit that no release tag names yet (an approved visible change waiting for
 # its release). Never a tag that resolves to another commit.
-PINNED_TAG: Optional[str] = None
+PINNED_TAG: Optional[str] = "v0.20.0"
 # The version PINNED_REVISION's own `.version` carries; its CLI prints it.
-PINNED_VERSION = "v0.17.0"
+PINNED_VERSION = "v0.20.0"
 
 STATIC_FIXTURES = (
     "rules.json",
