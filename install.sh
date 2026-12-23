@@ -458,8 +458,10 @@ elif [[ -f "$VERSION_FILE" ]]; then
     # Mirror the generator's config discovery for a ${PREFIX} directory (ai_rules_generator/configio.py).
     for _cfg in ai-rules.yaml ai-rules.yml ai-rules.json; do
       if [[ -f "$_cfg" ]]; then
-        info "This repository uses the rules generator (${_cfg}). Regenerate so the generated files match ${LATEST_TAG}:"
-        info "  ${PREFIX}/install.sh generate"
+        info "This repository uses the rules generator (${_cfg}). Check whether anything needs regenerating:"
+        info "  ${PREFIX}/install.sh generate --check"
+        info "Exit 0 means nothing needs regenerating, even if only the release tag differs."
+        info "Exit 1 lists drift: preview it with 'generate --dry-run', then run 'generate'."
         break
       fi
     done

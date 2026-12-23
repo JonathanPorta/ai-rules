@@ -541,7 +541,12 @@ For a rule, add or update:
 - The golden rendered trees, only if the rendered output changes (below).
 - The compatibility baseline (see Compatibility).
 
-Run the full suite with `make test`. To regenerate the golden trees under
+Run the full suite with `make test`. The Copy button tests in
+`tests/generator/test_docs.py` drive a headless Chrome or Chromium with a
+stubbed clipboard. Without a browser they skip locally and fail when `CI` is
+set; `AI_RULES_TEST_BROWSER` selects the binary.
+
+To regenerate the golden trees under
 `tests/generator/fixtures/rendered/` after an intended change to generated
 output:
 

@@ -472,30 +472,140 @@ class DetectionTest(DocsTestBase):
 
 
 class CopyButtonFallbackTest(unittest.TestCase):
-    """Structural check only: the test environment has no JavaScript runtime, so the shipped file is read as text.
+    """Structural check of the shipped file, read as text; ``CopyButtonBrowserTest`` runs the behaviour.
 
     A rejected ``navigator.clipboard.writeText()`` must take the same select-and-``execCommand`` path as a browser
-    without the Clipboard API; otherwise the button asks for Ctrl+C with nothing selected.
+    without the Clipboard API, and the failure message must not be a timed label.
     """
 
     def setUp(self) -> None:
         self.js = (ROOT / "generator" / "templates" / "docs" / "search.js").read_text(encoding="utf-8")
 
     def test_a_rejected_clipboard_write_runs_the_selection_fallback(self) -> None:
-        fallback = re.search(r"var (\w+) = function \(\) \{(.*?)\n        \};", self.js, re.S)
+        fallback = re.search(r"var (copyBySelection) = function \(\) \{(.*?)\n        \};", self.js, re.S)
         self.assertIsNotNone(fallback, "the selection fallback is not a single named local function")
         name, body = fallback.group(1), fallback.group(2)
-        self.assertIn("getSelection", body)
-        self.assertIn("addRange", body)
+        self.assertIn("selectContents()", body)
         self.assertIn('execCommand("copy")', body)
         self.assertEqual(self.js.count('execCommand("copy")'), 1, "the copy fallback must exist exactly once")
-        write = re.search(r"writeText\(text\)\.then\((.*?)\);\n", self.js, re.S)
+        write = re.search(r"pending\.then\((.*?)\);", self.js, re.S)
         self.assertIsNotNone(write)
-        handlers = write.group(1)
-        rejected = handlers.split("function () { done(true); },", 1)[1]
-        self.assertIn("%s()" % name, rejected)
-        self.assertNotIn("done(false)", rejected)
-        self.assertEqual(self.js.count("%s()" % name), 2, "called for a rejection and for a missing Clipboard API")
+        self.assertEqual(write.group(1).replace(" ", ""), "succeed,%s" % name, "rejection must run the fallback")
+        self.assertEqual(self.js.count("%s()" % name), 2, "called for a throw/rejection and for a missing Clipboard API")
+
+    def test_the_failure_message_is_not_keyboard_only_or_timed(self) -> None:
+        self.assertNotIn("Ctrl", self.js)
+        self.assertEqual(self.js.count("setTimeout"), 1, "only the Copied label may be timed")
+        self.assertIn('setAttribute("role", "status")', self.js)
+        self.assertTrue(self.js.isascii())
+
+
+def _scenarios() -> List[Dict]:
+    base = [
+        {"name": "api-ok", "clip": "ok", "exec": "false"},
+        {"name": "no-api-exec-ok", "clip": "none", "exec": "true"},
+        {"name": "rejected-exec-ok", "clip": "reject", "exec": "true"},
+        {"name": "no-api-exec-false", "clip": "none", "exec": "false", "wait": 2600},
+        {"name": "rejected-exec-throws", "clip": "reject", "exec": "throw", "wait": 2600},
+        {"name": "retry", "clip": "none", "exec": "false", "wait": 2600, "retry": True},
+    ]
+    return [dict(sc, width=w) for w in (375, 1280) for sc in base]
+
+
+class CopyButtonBrowserTest(unittest.TestCase):
+    """Runs the built quick start page's Copy button in headless Chrome or Chromium, one launch for all scenarios.
+
+    What is real: the built page, its ``search.js`` and ``site.css``, DOM selection and layout. What is emulated: the
+    Clipboard API (``navigator.clipboard``) and ``document.execCommand`` are stubbed per scenario; the viewport is an
+    ``<iframe>`` of 375 px or 1280 px in a headless desktop browser. No real device, touch input, user-agent
+    emulation or permission prompt is involved. Set ``AI_RULES_TEST_BROWSER`` to choose the binary. Without a
+    browser the tests skip locally and fail when ``CI`` is set.
+    """
+
+    results: Dict[str, Dict] = {}
+    example = ""
+    selected = ""  # Chrome drops a trailing newline when it stringifies a selection
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        from tests.generator import browser_support as bs
+
+        browser = bs.find_browser()
+        if not browser:
+            if os.environ.get("CI"):
+                raise AssertionError("no Chrome or Chromium found and CI is set; set %s" % bs.BROWSER_ENV)
+            raise unittest.SkipTest("no Chrome or Chromium found; set %s to run the browser tests" % bs.BROWSER_ENV)
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp) / "site"
+            build_site(load_catalog(ROOT), ROOT, site)
+            page = (site / QUICKSTART).read_text(encoding="utf-8")
+            first = re.search(r"<pre[^>]*data-copy[^>]*>(.*?)</pre>", page, re.S)
+            cls.example = html.unescape(re.sub(r"<[^>]+>", "", first.group(1)))
+            cls.selected = cls.example.rstrip("\n")
+            cls.results = bs.run_scenarios(browser, site, QUICKSTART, _scenarios(), Path(tmp))
+
+    def each(self):
+        for sc in _scenarios():
+            name = "%s-%d" % (sc["name"], sc["width"])
+            self.assertIn(name, self.results)
+            yield name, self.results[name]
+
+    def test_the_driver_saw_the_built_example(self) -> None:
+        for name, r in self.each():
+            self.assertTrue(r["hasButton"] and r["hasNote"], name)
+            self.assertEqual(r["first"]["preText"], self.example, name)
+            self.assertEqual(r["first"]["overflow"]["width"], int(name.rsplit("-", 1)[1]), "%s: viewport width" % name)
+
+    def test_the_clipboard_api_success_path(self) -> None:
+        for name, r in self.each():
+            if not name.startswith("api-ok"):
+                continue
+            self.assertEqual(r["first"]["written"], self.example, name)
+            self.assertEqual(r["first"]["label"], "Copied", name)
+            self.assertEqual(r["first"]["note"], "", name)
+
+    def test_a_missing_or_rejected_clipboard_api_copies_the_selected_example(self) -> None:
+        for name, r in self.each():
+            if not name.startswith(("no-api-exec-ok", "rejected-exec-ok")):
+                continue
+            self.assertEqual(r["first"]["execSel"], self.selected, name)
+            self.assertEqual(r["first"]["label"], "Copied", name)
+            self.assertEqual(r["first"]["note"], "", name)
+
+    def test_when_copying_fails_the_example_stays_selected_with_a_lasting_message(self) -> None:
+        failing = ("no-api-exec-false", "rejected-exec-throws", "retry")
+        seen = 0
+        for name, r in self.each():
+            if not name.startswith(failing):
+                continue
+            seen += 1
+            self.assertEqual(r["noteRole"], "status", name)
+            self.assertTrue(r["noteInWrap"] and not r["noteInPre"], name)
+            self.assertEqual(r["beforeText"], "", name)
+            for when in ("first", "later"):
+                snap = r[when]
+                self.assertTrue(snap["note"].strip(), "%s %s: no message" % (name, when))
+                self.assertNotIn("Ctrl", snap["note"], name)
+                self.assertNotIn("Copied", snap["note"] + snap["label"], name)
+                self.assertNotEqual(snap["label"], snap["note"], name)
+                self.assertEqual(snap["label"], "Copy", name)
+                self.assertEqual(snap["aria"], r["first"]["aria"], name)
+                self.assertEqual(snap["selection"], self.selected, "%s %s: selection lost" % (name, when))
+        self.assertEqual(seen, 6)
+
+    def test_a_retry_that_succeeds_clears_the_failure_message(self) -> None:
+        for name, r in self.each():
+            if name.startswith("retry"):
+                self.assertEqual(r["retried"]["label"], "Copied", name)
+                self.assertEqual(r["retried"]["note"], "", name)
+
+    def test_no_horizontal_overflow_after_the_click(self) -> None:
+        for name, r in self.each():
+            for when in ("first", "later", "retried"):
+                if when in r:
+                    o = r[when]["overflow"]
+                    self.assertFalse(o["doc"], "%s %s: document scrolls sideways at %s px" % (name, when, o["width"]))
+                    self.assertEqual(o["elements"], [], "%s %s" % (name, when))
 
 
 class LiveCopyTest(unittest.TestCase):
