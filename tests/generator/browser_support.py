@@ -62,8 +62,23 @@ DRIVER = """<script>(function () {
     });
     return { doc: de.scrollWidth > de.clientWidth, elements: bad, width: w };
   }
+  function region(btn, note) {
+    var style = window.getComputedStyle(note), hiddenBy = null, el = note;
+    while (el && el.nodeType === 1 && !hiddenBy) {
+      var cs = window.getComputedStyle(el);
+      if (cs.display === "none" || el.hidden || el.getAttribute("aria-hidden") === "true") { hiddenBy = el.tagName; }
+      el = el.parentNode;
+    }
+    return {
+      display: style.display, visibility: style.visibility, connected: note.isConnected,
+      rects: note.getClientRects().length, hiddenBy: hiddenBy,
+      count: btn.parentNode.querySelectorAll("[role=status]").length,
+      same: btn.parentNode.querySelector("[role=status]") === window.__note
+    };
+  }
   function snap(btn, note, pre) {
     return {
+      region: region(btn, note),
       label: btn.textContent, aria: btn.getAttribute("aria-label"), note: note.textContent,
       selection: String(window.getSelection()), written: window.__log.written, execSel: window.__log.execSel,
       overflow: overflow(), preText: pre.textContent
@@ -74,7 +89,8 @@ DRIVER = """<script>(function () {
     var note = btn && btn.parentNode.querySelector("[role=status]");
     var out = { name: name, hasButton: !!btn, hasNote: !!note };
     if (!btn || !note) { parent.postMessage(out, "*"); return; }
-    out.noteBefore = true;
+    window.__note = note;
+    out.regionBefore = region(btn, note);
     out.noteRole = note.getAttribute("role");
     out.noteInPre = pre.contains(note);
     out.noteInWrap = btn.parentNode.contains(note);

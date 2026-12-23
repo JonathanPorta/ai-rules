@@ -77,7 +77,7 @@ pre code { background: none; padding: 0; overflow-wrap: normal; }
 }
 .copy-btn:hover { border-color: var(--accent); }
 .copy-status { margin: -0.5rem 0 1rem; font-size: 0.9rem; color: var(--fg); overflow-wrap: anywhere; }
-.copy-status:empty { display: none; }
+.copy-status:empty { margin: 0; }
 .label { margin: 0.75rem 0 0.25rem; font-weight: 600; font-size: 0.9rem; color: var(--muted); }
 table { border-collapse: collapse; width: 100%; margin: 0 0 1rem; display: block; overflow-x: auto; }
 th, td { border: 1px solid var(--rule); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }

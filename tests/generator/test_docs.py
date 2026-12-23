@@ -593,6 +593,29 @@ class CopyButtonBrowserTest(unittest.TestCase):
                 self.assertEqual(snap["selection"], self.selected, "%s %s: selection lost" % (name, when))
         self.assertEqual(seen, 6)
 
+    def test_the_status_region_is_rendered_while_empty_and_is_one_node_throughout(self) -> None:
+        # An empty live region hidden with ``display: none`` leaves the accessibility tree, so its first message can
+        # go unannounced. Headless Chrome shows only that the node is connected, displayed and visible; no screen
+        # reader is involved.
+        checked = 0
+        for name, r in self.each():
+            states = [("before the click", r["regionBefore"])]
+            states += [(when, r[when]["region"]) for when in ("first", "later", "retried") if when in r]
+            for when, region in states:
+                where = "%s %s" % (name, when)
+                self.assertNotEqual(region["display"], "none", where)
+                self.assertEqual(region["visibility"], "visible", where)
+                self.assertIsNone(region["hiddenBy"], where)
+                self.assertTrue(region["connected"], where)
+                self.assertGreaterEqual(region["rects"], 1, "%s: the status region has no box" % where)
+                self.assertEqual(region["count"], 1, where)
+                self.assertTrue(region["same"], "%s: the status node was replaced" % where)
+                checked += 1
+            self.assertEqual(r["beforeText"], "", name)
+            if name.startswith("retry"):
+                self.assertEqual(r["retried"]["note"], "", name)
+        self.assertEqual(checked, 12 * 3 + 2)
+
     def test_a_retry_that_succeeds_clears_the_failure_message(self) -> None:
         for name, r in self.each():
             if name.startswith("retry"):
