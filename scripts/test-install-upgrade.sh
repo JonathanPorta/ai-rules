@@ -183,6 +183,11 @@ expect_rc() { # expect_rc <rc> <description> <command...>
 
 out_has() { grep -qF -- "$1" "$OUT"; }
 out_lacks() { ! grep -qF -- "$1" "$OUT"; }
+not() { ! "$@"; }
+out_line() { grep -qE -- "$1" "$OUT"; }
+HINT_LEAD="This repository uses the rules generator"
+HINT_CMD_RE='  \.ai-rules/install\.sh generate --check($|'$'\033'')'
+OLD_HINT="Regenerate so the generated files match"
 file_has() { grep -qF -- "$2" "$WD/$1"; }
 file_lacks() { ! grep -qF -- "$2" "$WD/$1"; }
 
@@ -429,19 +434,24 @@ survives "after the dirty-tree checks"
 echo "== Upgrade to $TAG_B with install.sh"
 export AI_RULES_LATEST_TAG="$TAG_B"
 expect_rc 0 "install.sh --dry-run previews $TAG_B" ./.ai-rules/install.sh --dry-run
-check "dry run with a config prints no regenerate hint" out_lacks "Regenerate so the generated files match"
+check "dry run with a config prints no generator hint" out_lacks "$HINT_LEAD"
+check "dry run with a config prints no generate --check line" not out_line "$HINT_CMD_RE"
 expect_rc 0 "install.sh pulls $TAG_B" ./.ai-rules/install.sh
 check "install.sh reported the update" out_has "Update complete: $TAG_A"
-check "update with ai-rules.yaml prints the regenerate hint" \
-  out_has "This repository uses the rules generator (ai-rules.yaml). Regenerate so the generated files match $TAG_B:"
-check "regenerate hint names the generate command" out_has "  .ai-rules/install.sh generate"
+check "update with ai-rules.yaml prints the check-first hint" \
+  out_has "$HINT_LEAD (ai-rules.yaml)."
+check "check-first hint shows the complete generate --check command line" out_line "$HINT_CMD_RE"
+check "check-first hint explains exit 0" out_has "Exit 0 means nothing needs regenerating"
+check "check-first hint explains exit 1" out_has "Exit 1 lists drift"
+check "update no longer advises unconditional regeneration" out_lacks "$OLD_HINT"
 check ".ai-rules/.version reports $TAG_B" grep -qx "tag=$TAG_B" "$CONSUMER/.ai-rules/.version"
 check "the pull left the consumer clean" test -z "$(git -C "$CONSUMER" status --porcelain)"
 check "package rule text is now B" file_has ".ai-rules/$RULE_FILE" "(snapshot B rule text)"
 expect_rc 0 "install.sh --check reports up to date" ./.ai-rules/install.sh --check
 check "install.sh --check says up to date" out_has "up to date"
 expect_rc 0 "install.sh again is already up to date" ./.ai-rules/install.sh
-check "already up to date prints no regenerate hint" out_lacks "Regenerate so the generated files match"
+check "already up to date prints no generator hint" out_lacks "$HINT_LEAD"
+check "already up to date prints no generate --check line" not out_line "$HINT_CMD_RE"
 survives "after pulling $TAG_B"
 check "manifest still reflects $TAG_A before regeneration" \
   test "$(manifest_field "$CONSUMER/$MANIFEST" version)" = "$TAG_A"
@@ -453,7 +463,7 @@ commit_all "fixture: drop the generator config"
 check "second consumer is clean without a config" test -z "$(git -C "$CONSUMER2" status --porcelain)"
 expect_rc 0 "second consumer without a config: install.sh pulls $TAG_B" ./.ai-rules/install.sh
 check "second consumer without a config reported the update" out_has "Update complete: $TAG_A"
-check "update without a config prints no regenerate hint" out_lacks "Regenerate so the generated files match"
+check "update without a config prints no generate --check line" not out_line "$HINT_CMD_RE"
 check "update without a config does not mention the generator" out_lacks "rules generator"
 WD="$CONSUMER"
 
@@ -505,8 +515,9 @@ check "$TAG_C differs from $TAG_B in .version alone" \
   test "$(git -C "$SRC" diff --name-only "$TAG_B" "$TAG_C")" = ".version"
 export AI_RULES_LATEST_TAG="$TAG_C"
 expect_rc 0 "install.sh pulls $TAG_C" ./.ai-rules/install.sh
-check "update to $TAG_C prints the regenerate hint as before" \
-  out_has "This repository uses the rules generator (ai-rules.yaml). Regenerate so the generated files match $TAG_C:"
+check "update to $TAG_C prints the check-first hint" out_has "$HINT_LEAD (ai-rules.yaml)."
+check "update to $TAG_C shows the complete generate --check command line" out_line "$HINT_CMD_RE"
+check "update to $TAG_C no longer advises unconditional regeneration" out_lacks "$OLD_HINT"
 check ".ai-rules/.version reports $TAG_C" grep -qx "tag=$TAG_C" "$CONSUMER/.ai-rules/.version"
 check "the $TAG_C pull left the consumer clean" test -z "$(git -C "$CONSUMER" status --porcelain)"
 gen_op 0 ro "version-only release: generate --check" generate --check

@@ -58,7 +58,7 @@ curl -fsSL https://raw.githubusercontent.com/JonathanPorta/ai-rules/main/install
 
 This will:
 - **Fresh install:** `git subtree add` the latest release to `.ai-rules/`
-- **Update:** `git subtree pull` to the latest release if already installed. If the repository uses the rules generator (`ai-rules.yaml`), rerun `.ai-rules/install.sh generate` afterwards.
+- **Update:** `git subtree pull` to the latest release if already installed. If the repository uses the rules generator (`ai-rules.yaml`), run `.ai-rules/install.sh generate --check` afterwards. Exit 0 means nothing needs regenerating; on exit 1, preview with `generate --dry-run`, then run `generate`.
 - **Abort:** warn and exit if `.ai-rules/` exists but wasn't installed by this script
 
 ### Manual: Git Subtree
@@ -69,6 +69,9 @@ git subtree add --prefix=.ai-rules https://github.com/JonathanPorta/ai-rules.git
 
 # Update later
 git subtree pull --prefix=.ai-rules https://github.com/JonathanPorta/ai-rules.git v1.2.0 --squash
+
+# With the generator: check for drift; regenerate only if it reports any
+.ai-rules/install.sh generate --check
 ```
 
 ### Manual: Git Submodule

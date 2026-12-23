@@ -14,14 +14,24 @@
 <p>Unattended installs never start prompting. <code>init --yes</code> uses defaults, existing values and explicit flags, and only creates a new config or reuses one unchanged.</p>
 
 <h2>Updating the rules package</h2>
-<p>Update the package the way you installed it (a subtree pull, a submodule update or a new copy), then compare and regenerate:</p>
+<p>Update the package the way you installed it (a subtree pull, a submodule update or a new copy), then check before you regenerate:</p>
 </div>
 {{update_block}}
 <div class="measure">
+<p><code>generate --check</code> writes nothing. Its exit code says what to do next:</p>
+<ul>
+<li>Exit <code>0</code>: nothing needs regenerating. A release that changes none of your generated output is not drift, so this holds even when only the release tag differs. A note on stderr names the release that last rendered the files.</li>
+<li>Exit <code>1</code>: drift. The check lists what the new package would change. Read the list, then preview and regenerate as shown below.</li>
+<li>Exit <code>2</code> or <code>3</code>: an error, not drift. Exit <code>2</code> means invalid input or usage. Exit <code>3</code> means a blocked write, a missing runtime or an I/O failure. Fix the cause the message names, then run the check again.</li>
+</ul>
+<p>When the check reports drift, preview the changes, then regenerate on purpose:</p>
+</div>
+{{regenerate_block}}
+<div class="measure">
 <ol>
-<li><code>generate --check</code> lists what the new package would change and exits <code>1</code> when there is drift. It writes nothing. A release that changes none of your generated output is not drift: the check exits <code>0</code> and a note on stderr names the release that last rendered the files.</li>
-<li><code>generate --dry-run</code> shows the unified diffs, including removals.</li>
+<li><code>generate --dry-run</code> shows the unified diffs, including removals. It writes nothing.</li>
 <li><code>generate</code> applies them. Only previously owned, unmodified outputs that are no longer selected are removed. Re-running it with the same inputs changes nothing.</li>
+<li>Run <code>generate --check</code> again. It exits <code>0</code>.</li>
 </ol>
 
 <h2>Versions</h2>

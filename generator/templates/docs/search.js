@@ -14,27 +14,53 @@
       button.className = "copy-btn";
       button.textContent = "Copy";
       button.setAttribute("aria-label", "Copy this example to the clipboard");
-      button.addEventListener("click", function () {
-        var text = pre.textContent;
-        var done = function (ok) {
-          button.textContent = ok ? "Copied" : "Press Ctrl+C";
-          window.setTimeout(function () { button.textContent = "Copy"; }, 2000);
-        };
-        var selectAndCopy = function () {
+      var note = document.createElement("p");
+      note.className = "copy-status";
+      note.setAttribute("role", "status");
+      wrap.appendChild(note);
+      var timer = null;
+      var succeed = function () {
+        note.textContent = "";
+        button.textContent = "Copied";
+        window.clearTimeout(timer);
+        timer = window.setTimeout(function () { button.textContent = "Copy"; }, 2000);
+      };
+      var fail = function (selected) {
+        window.clearTimeout(timer);
+        button.textContent = "Copy";
+        note.textContent = selected
+          ? "Copy did not work here. The example is selected: use your browser's or device's Copy action."
+          : "Copy did not work here. Select the example and copy it by hand.";
+      };
+      var selectContents = function () {
+        try {
           var range = document.createRange();
           range.selectNodeContents(pre);
           var sel = window.getSelection();
           sel.removeAllRanges();
           sel.addRange(range);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      };
+      button.addEventListener("click", function () {
+        note.textContent = "";
+        var copyBySelection = function () {
+          var selected = selectContents();
           var ok = false;
-          try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-          done(ok);
+          if (selected) {
+            try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+          }
+          if (ok) { succeed(); } else { fail(selected); }
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(function () { done(true); }, function () { selectAndCopy(); });
+          var pending;
+          try { pending = navigator.clipboard.writeText(pre.textContent); } catch (e) { copyBySelection(); return; }
+          pending.then(succeed, copyBySelection);
           return;
         }
-        selectAndCopy();
+        copyBySelection();
       });
       wrap.appendChild(button);
     });

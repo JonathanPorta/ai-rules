@@ -696,9 +696,10 @@ class _Builder:
         return self.fill("upgrade.body.html", {
             "init_block": pre(".ai-rules/install.sh init --dry-run\n.ai-rules/install.sh init\n", kind="cli",
                               setting="upgrade"),
-            "update_block": pre(
-                ".ai-rules/install.sh generate --check\n.ai-rules/install.sh generate --dry-run\n"
-                ".ai-rules/install.sh generate\n", kind="cli", setting="upgrade"),
+            "update_block": pre(".ai-rules/install.sh generate --check\n", kind="cli", setting="upgrade"),
+            "regenerate_block": pre(
+                ".ai-rules/install.sh generate --dry-run\n.ai-rules/install.sh generate\n",
+                kind="cli", setting="upgrade"),
         })
 
     # assembly ----------------------------------------------------------------
