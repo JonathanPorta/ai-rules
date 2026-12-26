@@ -21,7 +21,7 @@ Secret setup is human-run on this route too. For credential work only, before pl
 2. Reuse the existing task branch and pull request when one exists for this task. Update it with the requested diff and never open a duplicate. Otherwise create a task branch and open one pull request.
 3. Put progress and evidence in the pull request description and comments. The files the request asks you to change, including notes, are the content of the pull request. Add no task, session-state or planning files of your own.
 4. Retain relevant validation and review. Run the repository's canonical checks and record the commands and their observable output in the pull request. Review requirements stay in force.
-5. Honor the draft restrictions of the adapter or runner. If it is draft-only, leave the pull request as a draft.
+5. Open the pull request ready for review. Never open, keep or convert it as a draft unless the user explicitly asked for a draft of that pull request. If the adapter or runner creates a draft by itself, mark it ready for review as soon as the work is published and validated. If you cannot, say so at the top of the pull request description, naming the owner and the exact next step (`gh pr ready <url>`). Never mark it blocked or apply a hold or block label unless the user explicitly asks.
 6. Follow [Branch, PR, and Commit Conventions](../rules/10-branch-pr-commit-conventions.md) for branch names, the pull request title and commit prefixes.
 
 ## Publication authority
@@ -43,6 +43,7 @@ Generated instructions alone cannot enforce Git permissions. Stricter platform o
 - Push the task branch. Only within the publication authority granted under Rule 09.
 - Open a pull request for the task branch only when none exists for this task. Only within the publication authority granted under Rule 09.
 - Update the existing task pull request with the requested diff and evidence. Only within the publication authority granted under Rule 09.
+- Mark the task pull request ready for review when it is a draft the user did not ask for. Only within the publication authority granted under Rule 09.
 - Record progress, validation evidence and decisions in the pull request description and comments.
 - Ask for any missing publication authority, naming the blocked action and the authority needed.
 - Ask one targeted question when the request is unclear.
@@ -54,7 +55,6 @@ Generated instructions alone cannot enforce Git permissions. Stricter platform o
 - Do not merge a pull request.
 - Do not force-push.
 - Do not open a duplicate pull request for work that already has one.
-- Do not mark a pull request ready for review when the adapter or runner is draft-only.
 - Do not edit the shared checkout as a substitute for the pull request.
 - Do not make any remote change without the publication authority this route needs.
 - Do not create task files.

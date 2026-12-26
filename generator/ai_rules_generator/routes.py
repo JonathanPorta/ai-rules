@@ -92,7 +92,7 @@ EVIDENCE: Tuple[str, ...] = (
 
 CONDITIONS: Tuple[str, ...] = ("rule-09-authorization",)
 # Conditions under which an action is prohibited (it is otherwise not prohibited).
-PROHIBITED_CONDITIONS: Tuple[str, ...] = ("draft-only-adapter", "without-direct-authorization")
+PROHIBITED_CONDITIONS: Tuple[str, ...] = ("without-direct-authorization",)
 
 ROUTE_ORDER: Tuple[str, ...] = (
     "review",
@@ -278,6 +278,7 @@ def build_routes(catalog: Catalog, config: Dict[str, Any]) -> "OrderedDict[str, 
                 "git.push.task-branch",
                 "remote.pr.create",
                 "remote.pr.update",
+                "pr.mark-ready",
                 "report.in-pr",
                 "ask.missing-authority",
                 "ask.clarifying-question",
@@ -288,7 +289,6 @@ def build_routes(catalog: Catalog, config: Dict[str, Any]) -> "OrderedDict[str, 
                 "remote.merge",
                 "git.force-push",
                 "remote.pr.duplicate",
-                "pr.mark-ready",
                 "edit.shared-checkout",
                 "remote.write-without-authority",
                 "artifact.task-file",
@@ -311,8 +311,8 @@ def build_routes(catalog: Catalog, config: Dict[str, Any]) -> "OrderedDict[str, 
                 "git.push.task-branch": "rule-09-authorization",
                 "remote.pr.create": "rule-09-authorization",
                 "remote.pr.update": "rule-09-authorization",
+                "pr.mark-ready": "rule-09-authorization",
             },
-            prohibited_conditions={"pr.mark-ready": "draft-only-adapter"},
         )
 
     required = [r.source for r in selected if not r.selectable]

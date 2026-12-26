@@ -31,30 +31,40 @@ to `.ai-rules-generated/agents/implementer.md`.
 - The assigned GitHub issue or explicit task prompt is the human-approved scope
   and acceptance contract for this run.
 - Use `Validation Review Mode: auto-proceed` by default. At a checkpoint
-  required by the user or policy, record the decision needed in the draft
-  and pause affected work.
+  required by the user or policy, record the decision needed in the pull
+  request description and pause affected work.
 - Do not invent missing product decisions. If ambiguity would materially change
   behavior, architecture, security, public APIs, data, or acceptance criteria,
-  leave the pull request as a draft, state the blocking decision precisely, and
+  state the blocking decision precisely in the pull request description, and
   stop before speculative implementation.
 - Cloud-agent authorization permits commits to the task branch and creation or
-  updates of its draft pull request. It does not permit merging, releasing,
-  deploying, publishing packages, or mutating production/shared environments.
+  updates of its pull request, including marking it ready for review. It does
+  not permit merging, releasing, deploying, publishing packages, or mutating
+  production/shared environments.
+- Open the pull request ready for review. Never open, keep or convert it as a
+  draft unless the user explicitly asked for a draft of that pull request. If
+  GitHub or the runner creates a draft by itself, mark it ready for review as
+  soon as the work is published and validated. If you cannot, say so at the top
+  of the pull request description, naming the owner and the exact next step
+  (`gh pr ready <url>`).
+- A checkpoint or unresolved decision is recorded in the pull request
+  description; it is not a reason for a draft. Never mark a pull request blocked
+  or apply a hold or block label unless the user explicitly asks for it.
 
-## Establish the draft pull request
+## Establish the pull request
 
-A draft pull request is the durable surface for the validation plan, progress,
+A pull request is the durable surface for the validation plan, progress,
 evidence, and independent review. Establish it before editing
 implementation files.
 
-- For an issue-assigned task, use the draft pull request created by GitHub. If it
+- For an issue-assigned task, use the pull request created by GitHub. If it
   is unexpectedly absent, create or request one through the runner before
   editing implementation files.
-- For a prompt-started task, the prompt must explicitly request a draft pull
-  request. Ensure or create that draft pull request before implementation. If
+- For a prompt-started task, the prompt must explicitly request a pull
+  request. Ensure or create that pull request before implementation. If
   the runner cannot create one, stop before production edits and report the
   missing execution surface.
-- Put the initial scope and validation checklist in the draft pull request (or a
+- Put the initial scope and validation checklist in the pull request (or a
   committed planning note linked from it) before touching implementation files.
 
 Do not assume that every cloud-agent invocation already has a pull request.
@@ -75,15 +85,15 @@ Use the **lightweight lane** only when all of these are true:
 Use the **full workflow** for everything else.
 
 For full-workflow tasks, derive missing planning artifacts from the approved
-assignment. Record any unresolved scope or acceptance decisions in the draft
-and pause dependent work until the human resolves them.
+assignment. Record any unresolved scope or acceptance decisions in the pull
+request description and pause dependent work until the human resolves them.
 
 ## Lightweight Lane
 
 1. **Inspect before editing.** Read the relevant implementation, tests, nearby
    patterns, and the repository's canonical command surface. List actual paths;
    do not guess.
-2. **Write a concise validation plan.** Put the plan in the established draft
+2. **Write a concise validation plan.** Put the plan in the established
    pull request checklist or another durable task note before touching
    implementation files.
 3. **Run the smallest useful baseline.** Establish that the relevant test,
@@ -110,9 +120,10 @@ and pause dependent work until the human resolves them.
    significant findings and rerun all affected validation. If delegation is
    unavailable, mark independent review pending for the repository's normal
    review process. Self-checks cannot satisfy independent review.
-10. **Update the draft pull request.** Summarize the change, why it was needed,
+10. **Update the pull request.** Summarize the change, why it was needed,
     validation evidence, acceptance-criteria mapping, and any follow-up work.
-    Respect any explicit checkpoint and leave the pull request as a draft.
+    Record any explicit checkpoint there, and mark the pull request ready for
+    review if it is still an unrequested draft.
 
 ## Full Workflow
 
@@ -125,13 +136,13 @@ cloud adaptations:
 3. Preserve all validation-first, preflight-ledger,
    completion-verification, three-strike, scope, and session-state requirements.
 4. Use the same independent review process as the lightweight lane. Record
-   any outstanding findings or pending review in the draft.
-5. Leave the pull request as a draft. Never merge it or perform later
+   any outstanding findings or pending review in the pull request description.
+5. Leave the pull request ready for review. Never merge it or perform later
    publication actions.
 
 ## Completion Evidence
 
-Include the following in the draft pull request.
+Include the following in the pull request.
 
 - the exact files changed and why;
 - the validation plan and commands executed;
@@ -154,5 +165,5 @@ Include the following in the draft pull request.
 - **Fail loudly.** Never hide a failed or unavailable check.
 - **Follow existing patterns.** Do not introduce a new architecture to solve a
   local problem.
-- **Draft only.** Preserve the approved acceptance criteria. The repository's
+- **Ready for review, never merged.** Preserve the approved acceptance criteria. The repository's
   review and publication rules govern what happens after handoff.

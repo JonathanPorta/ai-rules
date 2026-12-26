@@ -37,21 +37,23 @@ source.
      `implementer-cloud`. GitHub normally creates the task branch and pull
      request for this path.
    - **Prompt-started task:** include an explicit instruction such as **“Create
-     and maintain a draft pull request for this task”**, then select
+     and maintain a pull request for this task”**, then select
      `implementer-cloud`. Do not use a branch-only prompt for this workflow.
-2. Let the agent establish the draft pull request before implementation and put
+2. Let the agent establish the pull request before implementation and put
    its scope and validation checklist there.
 3. Let the agent choose the lightweight lane only for narrow, unambiguous work
    without API, schema, dependency, security, architecture, migration, or
    deployment changes.
 4. Use the full PRD, task and session workflow for larger work. Derive missing
    artifacts from the approved assignment. Record unresolved scope or
-   acceptance decisions in the draft and pause only the work that depends on them.
-5. Keep the draft pending until independent review confirms the evidence.
-   Use the existing repository process for acceptance and merge. A separate
+   acceptance decisions in the pull request and pause only the work that depends on them.
+5. The pull request is opened ready for review. Do not ask for a draft unless
+   you want one. If GitHub creates a draft by itself, the agent marks it ready
+   or names the step for you. Merge only after independent review confirms the
+   evidence. Use the existing repository process for acceptance and merge. A separate
    human checkpoint applies only when explicitly required.
 
-The cloud profile may commit to its task branch and create or maintain its draft
+The cloud profile may commit to its task branch and create or maintain its
 pull request because those remote mutations are explicitly configured by the
 workflow. It must never merge, release, deploy, publish packages, or mutate
 production.

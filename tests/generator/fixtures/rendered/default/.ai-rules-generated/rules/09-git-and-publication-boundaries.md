@@ -96,6 +96,21 @@ Before an authorized remote mutation, the agent must:
 Stop only for a concrete scope, validation, credential, protection, or safety
 problem. Do not invent a policy objection after valid authorization is given.
 
+## Pull Request State
+
+Open every pull request ready for review. Never open a pull request as a draft,
+keep it a draft or convert it to one unless the user explicitly asks for a draft
+of that pull request. If the client or runner creates a draft by itself, mark it
+ready for review as soon as the work is published and validated. If you cannot,
+say so at the top of the pull request description, naming the owner and the
+exact next step (`gh pr ready <url>`).
+
+Never open a pull request and mark it blocked. Apply a hold or block label, or
+any other review queue block, only when the user explicitly asks for it on that
+pull request. Record a checkpoint or unresolved decision in the pull request
+description. Report a merge or deployment risk to the user, who decides on a
+hold; it never justifies an agent-made draft or block.
+
 ## Trusted Automation
 
 Cloud or CI agents may perform only the remote mutations granted by a trusted

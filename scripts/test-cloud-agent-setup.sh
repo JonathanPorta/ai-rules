@@ -188,14 +188,14 @@ docs = Path(sys.argv[2]).read_text(encoding="utf-8")
 required_agent_fragments = [
     "Use `Validation Review Mode: auto-proceed` by default.",
     "Self-checks cannot satisfy independent review.",
-    "Leave the pull request as a draft. Never merge it",
+    "Leave the pull request ready for review. Never merge it",
     "target: github-copilot",
     "disable-model-invocation: true",
     ".ai-rules/AGENTS.md",
     ".ai-rules/agents/implementer.md",
     "For an issue-assigned task",
     "For a prompt-started task",
-    "A draft pull request is the durable surface",
+    "A pull request is the durable surface",
 ]
 for fragment in required_agent_fragments:
     if fragment not in agent:
@@ -213,7 +213,7 @@ required_doc_fragments = [
     "Do not manually copy the profile",
     "Issue assignment:",
     "Prompt-started task:",
-    "and maintain a draft pull request for this task",
+    "and maintain a pull request for this task",
     ".ai-rules/setup.sh --check --platforms copilot",
 ]
 for fragment in required_doc_fragments:
