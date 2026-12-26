@@ -552,7 +552,7 @@ class PermutationTests(RenderBase):
         self.assertIn("this skill does not apply", text_of(fm, G + "/skills/prd-authoring/SKILL.md"))
         self.assertIn("`review`", text_of(fm, G + "/agents/reviewer.md").split("\n---\n", 1)[1][:400])
         cloud = text_of(fm, G + "/agents/implementer-cloud.agent.md")
-        self.assertIn("keep this profile's draft-only restrictions", cloud)
+        self.assertIn("keep this profile's restrictions", cloud)
         self.assertIn("routes/remote-github-pull-request.md", cloud)
         default_cloud = text_of(self.default, G + "/agents/implementer-cloud.agent.md")
         self.assertNotIn("remote-github-pull-request", default_cloud)

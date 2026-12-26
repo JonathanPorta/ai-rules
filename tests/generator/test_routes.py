@@ -236,19 +236,30 @@ class RouteTests(unittest.TestCase):
 
     # (d) remote runner with a clone and an existing PR ------------------------
 
-    def test_runner_with_clone_updates_the_existing_pr_and_stays_draft(self):
+    def test_runner_with_clone_updates_the_existing_pr_and_is_never_draft(self):
         t = trace(self.vault, "claude", "remote-github")
         self.assertIn("remote.pr.update", t.allowed)
         self.assertIn("remote.pr.duplicate", t.prohibited)
-        self.assertIn("pr.mark-ready", t.prohibited)
+        self.assertIn("pr.mark-ready", t.allowed)
+        self.assertNotIn("pr.mark-ready", t.prohibited)
         text = t.text
         self.assertIn("Reuse the existing task branch and pull request when one exists", text)
         self.assertIn("never open a duplicate", text)
-        self.assertIn("If it is draft-only, leave the pull request as a draft.", text)
-        self.assertIn("Do not mark a pull request ready for review when the adapter or runner is draft-only.", text)
+        self.assertIn("Open the pull request ready for review, unless the user explicitly asked for a draft", text)
+        self.assertIn("unless the user explicitly asked for a draft of that pull request", text)
+        self.assertNotIn("draft-only", text)
         self.assertIn("includes a runner with its own clone", text.replace("That includes", "includes"))
         cloud = self.vault[G + "/agents/implementer-cloud.agent.md"].content.decode("utf-8")
-        self.assertIn("keep this profile's draft-only restrictions", cloud)
+        self.assertIn("keep this profile's restrictions", cloud)
+
+    def test_pr_state_rule_limits_agent_holds_and_keeps_mandatory_gates(self):
+        for filemap in (self.vault, self.default):
+            rule = " ".join(
+                filemap[G + "/rules/09-git-and-publication-boundaries.md"].content.decode("utf-8").split())
+            self.assertIn("limits only what an agent may apply to park a pull request", rule)
+            self.assertIn("A failed or missing required check, requested changes", rule)
+            self.assertIn("still block the merge exactly as before", rule)
+            self.assertIn("never bypasses, waives or overrides one", rule)
 
     # (e) authority absent ------------------------------------------------------
 
@@ -371,15 +382,15 @@ class RouteTests(unittest.TestCase):
     def test_conditions_in_json_match_the_prose(self):
         route = self.doc(self.vault)["routes"]["remote-github-pull-request"]
         for action in ("remote.branch.create", "git.commit.task-branch", "git.push.task-branch",
-                       "remote.pr.create", "remote.pr.update"):
+                       "remote.pr.create", "remote.pr.update", "pr.mark-ready"):
             self.assertEqual(route["conditions"][action], "rule-09-authorization", action)
-        self.assertEqual(route["prohibited_conditions"], {"pr.mark-ready": "draft-only-adapter"})
+        self.assertEqual(route["prohibited_conditions"], {})
         review = self.doc(self.vault)["routes"]["review"]
         self.assertEqual(review["prohibited_conditions"], {"review.submit": "without-direct-authorization"})
         for action in route["conditions"]:
             self.assertIn(action, route["allowed"])
         text = self.vault[G + "/routes/remote-github-pull-request.md"].content.decode("utf-8")
-        self.assertEqual(text.count("Only within the publication authority granted under Rule 09."), 4 + 1)
+        self.assertEqual(text.count("Only within the publication authority granted under Rule 09."), 5 + 1)
 
     def test_dispatcher_lists_are_scoped_to_standard_and_review(self):
         for filemap in (self.default, self.workflow_only):

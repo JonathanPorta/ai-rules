@@ -146,6 +146,7 @@
         "git.push.task-branch",
         "remote.pr.create",
         "remote.pr.update",
+        "pr.mark-ready",
         "report.in-pr",
         "ask.missing-authority",
         "ask.clarifying-question"
@@ -153,6 +154,7 @@
       "conditions": {
         "git.commit.task-branch": "rule-09-authorization",
         "git.push.task-branch": "rule-09-authorization",
+        "pr.mark-ready": "rule-09-authorization",
         "remote.branch.create": "rule-09-authorization",
         "remote.pr.create": "rule-09-authorization",
         "remote.pr.update": "rule-09-authorization"
@@ -163,7 +165,6 @@
         "remote.merge",
         "git.force-push",
         "remote.pr.duplicate",
-        "pr.mark-ready",
         "edit.shared-checkout",
         "remote.write-without-authority",
         "artifact.task-file",
@@ -171,9 +172,7 @@
         "artifact.prd",
         "artifact.workflow-file"
       ],
-      "prohibited_conditions": {
-        "pr.mark-ready": "draft-only-adapter"
-      },
+      "prohibited_conditions": {},
       "required_evidence": [
         "evidence.pr-scoped-diff",
         "evidence.pr-validation-output",
