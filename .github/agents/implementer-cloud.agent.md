@@ -36,11 +36,12 @@ to `agents/implementer.md`.
   and acceptance contract for this run.
 - Use `Validation Review Mode: auto-proceed` by default. At a checkpoint
   required by the user or policy, record the decision needed in the pull
-  request description and pause affected work.
+  request description, report it, and pause affected work.
 - Do not invent missing product decisions. If ambiguity would materially change
   behavior, architecture, security, public APIs, data, or acceptance criteria,
-  state the blocking decision precisely in the pull request description, and
-  stop before speculative implementation.
+  state the blocking decision precisely in the pull request description, or in
+  the task's channel when no pull request exists yet, and stop before
+  speculative implementation.
 - Cloud-agent authorization permits commits to the task branch and creation or
   updates of its pull request, including marking it ready for review. It does
   not permit merging, releasing, deploying, publishing packages, or mutating
@@ -51,25 +52,32 @@ to `agents/implementer.md`.
   soon as the work is published and validated. If you cannot, say so at the top
   of the pull request description, naming the owner and the exact next step
   (`gh pr ready <url>`).
-- A checkpoint or unresolved decision is recorded in the pull request
-  description; it is not a reason for a draft. Never mark a pull request blocked
+- An unresolved decision or human checkpoint is written in the pull request
+  description and reported; it is never a reason to keep or make a draft. Never
+  mark a pull request blocked
   or apply a hold or block label unless the user explicitly asks for it.
 
 ## Establish the pull request
 
 A pull request is the durable surface for the validation plan, progress,
-evidence, and independent review. Establish it before editing
-implementation files.
+evidence, and independent review. Open it only when it is worth reviewing. Never
+open a placeholder pull request.
 
-- For an issue-assigned task, use the pull request created by GitHub. If it
-  is unexpectedly absent, create or request one through the runner before
-  editing implementation files.
-- For a prompt-started task, the prompt must explicitly request a pull
-  request. Ensure or create that pull request before implementation. If
-  the runner cannot create one, stop before production edits and report the
+- For an issue-assigned task, GitHub creates a draft pull request before any
+  work. Use that pull request, keep the plan and progress in its description,
+  and mark it ready for review as soon as the change is implemented and
+  validated. If you cannot mark it ready, the first line of the description says
+  so, with the owner and the exact next step (`gh pr ready <url>`). If the pull
+  request is unexpectedly absent, follow the prompt-started path.
+- For a prompt-started task, the prompt must explicitly request a pull request.
+  Write the scope and validation plan in your working notes or the task's own
+  channel before touching implementation files. Implement and validate on the
+  task branch, then open the pull request, ready for review, when the smallest
+  coherent change is implemented and its validation evidence exists. Put the
+  validation plan and evidence in the description at opening. If the runner
+  cannot create a pull request, stop before production edits and report the
   missing execution surface.
-- Put the initial scope and validation checklist in the pull request (or a
-  committed planning note linked from it) before touching implementation files.
+- Never convert a ready pull request back to draft.
 
 Do not assume that every cloud-agent invocation already has a pull request.
 
@@ -90,16 +98,17 @@ Use the **full workflow** for everything else.
 
 For full-workflow tasks, derive missing planning artifacts from the approved
 assignment. Record any unresolved scope or acceptance decisions in the pull
-request description and pause dependent work until the human resolves them.
+request description, or in the task's channel when no pull request exists yet,
+report them, and pause dependent work until the human resolves them.
 
 ## Lightweight Lane
 
 1. **Inspect before editing.** Read the relevant implementation, tests, nearby
    patterns, and the repository's canonical command surface. List actual paths;
    do not guess.
-2. **Write a concise validation plan.** Put the plan in the established
-   pull request checklist or another durable task note before touching
-   implementation files.
+2. **Write a concise validation plan.** Before touching implementation files,
+   put it in your working notes or the task's own channel, or in the description
+   of the pull request GitHub created for an assigned issue.
 3. **Run the smallest useful baseline.** Establish that the relevant test,
    compile, lint, or file-state check passes before the change when practical.
 4. **Add a failing test first when it provides meaningful behavioral proof.**
@@ -120,11 +129,12 @@ request description and pause dependent work until the human resolves them.
 8. **Inspect the final diff.** Check for unrelated changes, generated noise,
    secrets, debug output, attribution text, and scope drift.
 9. **Request independent review.** When the `reviewer` custom agent is
-   available, invoke it against the final issue, pull request, and diff. Address
+   available, invoke it against the final issue or task prompt, diff, and any
+   pull request. Address
    significant findings and rerun all affected validation. If delegation is
    unavailable, mark independent review pending for the repository's normal
    review process. Self-checks cannot satisfy independent review.
-10. **Update the pull request.** Summarize the change, why it was needed,
+10. **Open or update the pull request.** Summarize the change, why it was needed,
     validation evidence, acceptance-criteria mapping, and any follow-up work.
     Record any explicit checkpoint there, and mark the pull request ready for
     review if it is still an unrequested draft.

@@ -39,14 +39,20 @@ source.
    - **Prompt-started task:** include an explicit instruction such as **“Create
      and maintain a pull request for this task”**, then select
      `implementer-cloud`. Do not use a branch-only prompt for this workflow.
-2. Let the agent establish the pull request before implementation and put
-   its scope and validation checklist there.
+2. Let the agent write its scope and validation plan before implementation.
+   For a prompt-started task it keeps them in its working notes or the task's
+   channel, then opens the pull request, ready for review, once the smallest
+   coherent change is implemented and validated, with the plan and evidence in
+   the description. There is no placeholder pull request. For an assigned issue,
+   GitHub creates a draft before any work; the agent keeps the plan and progress
+   in its description and marks it ready once the change is validated.
 3. Let the agent choose the lightweight lane only for narrow, unambiguous work
    without API, schema, dependency, security, architecture, migration, or
    deployment changes.
 4. Use the full PRD, task and session workflow for larger work. Derive missing
    artifacts from the approved assignment. Record unresolved scope or
-   acceptance decisions in the pull request and pause only the work that depends on them.
+   acceptance decisions in the pull request description, report them, and pause
+   only the work that depends on them.
 5. The pull request is opened ready for review. Do not ask for a draft unless
    you want one. If GitHub creates a draft by itself, the agent marks it ready
    or names the step for you. Merge only after independent review confirms the
