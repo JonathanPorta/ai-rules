@@ -26,7 +26,7 @@ import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
 # The commit the baseline fixtures are captured from.
-PINNED_REVISION = "e0d2e8af946e7f0dbfad1aaa384fdfb78beac8fc"
+PINNED_REVISION = "254960c250b45ab5b870e5ad9dd273ddf9e1890e"
 # The release tag that resolves to PINNED_REVISION, or None while the pin is a
 # commit that no release tag names yet (an approved visible change waiting for
 # its release). Never a tag that resolves to another commit.
