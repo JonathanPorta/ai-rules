@@ -111,7 +111,7 @@
       "prohibited": "Do not make any remote change without the publication authority this route needs."
     },
     "pr.mark-ready": {
-      "allowed": "Mark the task pull request ready for review when it is a draft the user did not ask for."
+      "allowed": "Mark the task pull request ready for review unless the user explicitly asked for a draft of that pull request."
     },
     "review.report-findings": {
       "allowed": "Report findings, each citing the requirement it is judged against."

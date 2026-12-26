@@ -40,12 +40,15 @@ source.
      and maintain a pull request for this task”**, then select
      `implementer-cloud`. Do not use a branch-only prompt for this workflow.
 2. Let the agent write its scope and validation plan before implementation.
-   For a prompt-started task it keeps them in its working notes or the task's
-   channel, then opens the pull request, ready for review, once the smallest
-   coherent change is implemented and validated, with the plan and evidence in
-   the description. There is no placeholder pull request. For an assigned issue,
-   GitHub creates a draft before any work; the agent keeps the plan and progress
-   in its description and marks it ready once the change is validated.
+   For a prompt-started task it first confirms that the runner can create a pull
+   request, keeps the plan in its working notes or the task's channel, then
+   opens the pull request once the smallest coherent change is implemented and
+   validated, with the plan and evidence in the description. It is opened ready
+   for review, unless you explicitly asked for a draft of that pull request.
+   There is no placeholder pull request. For an assigned issue, GitHub creates a
+   draft before any work; the agent keeps the plan and progress in its
+   description and marks it ready once the change is validated, unless you
+   explicitly asked for a draft of that pull request.
 3. Let the agent choose the lightweight lane only for narrow, unambiguous work
    without API, schema, dependency, security, architecture, migration, or
    deployment changes.
@@ -53,11 +56,12 @@ source.
    artifacts from the approved assignment. Record unresolved scope or
    acceptance decisions in the pull request description, report them, and pause
    only the work that depends on them.
-5. The pull request is opened ready for review. Do not ask for a draft unless
-   you want one. If GitHub creates a draft by itself, the agent marks it ready
-   or names the step for you. Merge only after independent review confirms the
-   evidence. Use the existing repository process for acceptance and merge. A separate
-   human checkpoint applies only when explicitly required.
+5. The pull request is ready for review unless you explicitly asked for a draft
+   of that pull request. If GitHub creates a draft you did not ask for, the
+   agent marks it ready or names the step for you. Merge only after independent
+   review confirms the evidence. Use the existing repository process for
+   acceptance and merge. A separate human checkpoint applies only when
+   explicitly required.
 
 The cloud profile may commit to its task branch and create or maintain its
 pull request because those remote mutations are explicitly configured by the

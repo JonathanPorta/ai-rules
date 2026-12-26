@@ -245,12 +245,21 @@ class RouteTests(unittest.TestCase):
         text = t.text
         self.assertIn("Reuse the existing task branch and pull request when one exists", text)
         self.assertIn("never open a duplicate", text)
-        self.assertIn("Open the pull request ready for review.", text)
+        self.assertIn("Open the pull request ready for review, unless the user explicitly asked for a draft", text)
         self.assertIn("unless the user explicitly asked for a draft of that pull request", text)
         self.assertNotIn("draft-only", text)
         self.assertIn("includes a runner with its own clone", text.replace("That includes", "includes"))
         cloud = self.vault[G + "/agents/implementer-cloud.agent.md"].content.decode("utf-8")
         self.assertIn("keep this profile's restrictions", cloud)
+
+    def test_pr_state_rule_limits_agent_holds_and_keeps_mandatory_gates(self):
+        for filemap in (self.vault, self.default):
+            rule = " ".join(
+                filemap[G + "/rules/09-git-and-publication-boundaries.md"].content.decode("utf-8").split())
+            self.assertIn("limits only what an agent may apply to park a pull request", rule)
+            self.assertIn("A failed or missing required check, requested changes", rule)
+            self.assertIn("still block the merge exactly as before", rule)
+            self.assertIn("never bypasses, waives or overrides one", rule)
 
     # (e) authority absent ------------------------------------------------------
 

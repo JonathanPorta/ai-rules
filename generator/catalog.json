@@ -543,7 +543,7 @@
       "applicability": "Work through a GitHub connector or on behalf of a remote task, including a runner with an isolated clone.",
       "effect": {
         "standard": "Keep the existing authoring workflow.",
-        "pull-request": "Deliver the requested diff on a task branch through a new or existing pull request. No direct default-branch write or merge; The pull request is opened ready for review."
+        "pull-request": "Deliver the requested diff on a task branch through a new or existing pull request. No direct default-branch write or merge; The pull request is opened ready for review, unless the user explicitly asked for a draft of that pull request."
       },
       "help": "How agents deliver changes when working remotely through GitHub. Rule 09 still controls publication authority; this setting never grants it.",
       "example": "workflows:\n  remote-github: pull-request",

@@ -45,13 +45,15 @@ to `.ai-rules-generated/agents/implementer.md`.
 - Open the pull request ready for review. Never open, keep or convert it as a
   draft unless the user explicitly asked for a draft of that pull request. If
   GitHub or the runner creates a draft by itself, mark it ready for review as
-  soon as the work is published and validated. If you cannot, say so at the top
-  of the pull request description, naming the owner and the exact next step
+  soon as the work is published and validated, unless the user explicitly asked
+  for a draft of that pull request. If you cannot mark it ready, say so at the
+  top of the pull request description, naming the owner and the exact next step
   (`gh pr ready <url>`).
 - An unresolved decision or human checkpoint is written in the pull request
-  description and reported; it is never a reason to keep or make a draft. Never
-  mark a pull request blocked
-  or apply a hold or block label unless the user explicitly asks for it.
+  description and reported; it is never a reason to keep or make a draft. Only
+  the user's explicit request for a draft of that pull request is. Never mark a
+  pull request blocked or apply a hold or block label unless the user
+  explicitly asks for it.
 
 ## Establish the pull request
 
@@ -62,18 +64,25 @@ open a placeholder pull request.
 - For an issue-assigned task, GitHub creates a draft pull request before any
   work. Use that pull request, keep the plan and progress in its description,
   and mark it ready for review as soon as the change is implemented and
-  validated. If you cannot mark it ready, the first line of the description says
-  so, with the owner and the exact next step (`gh pr ready <url>`). If the pull
-  request is unexpectedly absent, follow the prompt-started path.
+  validated, unless the user explicitly asked for a draft of that pull request.
+  If you cannot mark it ready, the first line of the description says so, with
+  the owner and the exact next step (`gh pr ready <url>`). If the pull request
+  is unexpectedly absent, follow the prompt-started steps below; the assignment
+  is the request.
 - For a prompt-started task, the prompt must explicitly request a pull request.
-  Write the scope and validation plan in your working notes or the task's own
-  channel before touching implementation files. Implement and validate on the
-  task branch, then open the pull request, ready for review, when the smallest
-  coherent change is implemented and its validation evidence exists. Put the
-  validation plan and evidence in the description at opening. If the runner
-  cannot create a pull request, stop before production edits and report the
-  missing execution surface.
-- Never convert a ready pull request back to draft.
+  Before production edits, confirm that the runner can create a pull request for
+  this task. If it cannot, stop and report the missing execution surface. Write
+  the scope and validation plan in your working notes or the task's own channel
+  before touching implementation files. Implement and validate on the task
+  branch, then open the pull request when the smallest coherent change is
+  implemented and its validation evidence exists. Open it ready for review,
+  unless the user explicitly asked for a draft of that pull request. Put the
+  validation plan and evidence in the description at opening.
+- If creating the pull request fails after the work is done, push the task
+  branch, report the branch and the exact `gh pr create` command, and do not
+  leave the work only in the runner.
+- Never convert a ready pull request back to draft, unless the user explicitly
+  asked for a draft of that pull request.
 
 Do not assume that every cloud-agent invocation already has a pull request.
 
@@ -132,8 +141,9 @@ report them, and pause dependent work until the human resolves them.
    review process. Self-checks cannot satisfy independent review.
 10. **Open or update the pull request.** Summarize the change, why it was needed,
     validation evidence, acceptance-criteria mapping, and any follow-up work.
-    Record any explicit checkpoint there, and mark the pull request ready for
-    review if it is still an unrequested draft.
+    Record any explicit checkpoint there, and mark a draft pull request ready
+    for review, unless the user explicitly asked for a draft of that pull
+    request.
 
 ## Full Workflow
 
@@ -147,7 +157,8 @@ cloud adaptations:
    completion-verification, three-strike, scope, and session-state requirements.
 4. Use the same independent review process as the lightweight lane. Record
    any outstanding findings or pending review in the pull request description.
-5. Leave the pull request ready for review. Never merge it or perform later
+5. Leave the pull request ready for review, unless the user explicitly asked
+   for a draft of that pull request. Never merge it or perform later
    publication actions.
 
 ## Completion Evidence
@@ -175,5 +186,7 @@ Include the following in the pull request.
 - **Fail loudly.** Never hide a failed or unavailable check.
 - **Follow existing patterns.** Do not introduce a new architecture to solve a
   local problem.
-- **Ready for review, never merged.** Preserve the approved acceptance criteria. The repository's
-  review and publication rules govern what happens after handoff.
+- **Ready for review, never merged.** The pull request is ready for review
+  unless the user explicitly asked for a draft of that pull request. Preserve
+  the approved acceptance criteria. The repository's review and publication
+  rules govern what happens after handoff.

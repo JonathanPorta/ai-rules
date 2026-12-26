@@ -98,18 +98,27 @@ problem. Do not invent a policy objection after valid authorization is given.
 
 ## Pull Request State
 
-Open every pull request ready for review. Never open a pull request as a draft,
-keep it a draft or convert it to one unless the user explicitly asks for a draft
-of that pull request. If the client or runner creates a draft by itself, mark it
-ready for review as soon as the work is published and validated. If you cannot,
-say so at the top of the pull request description, naming the owner and the
-exact next step (`gh pr ready <url>`).
+Open every pull request ready for review, unless the user explicitly asks for a
+draft of that pull request. Never open a pull request as a draft, keep it a
+draft or convert it to one without that request. If the client or runner creates
+a draft by itself, mark it ready for review as soon as the work is published and
+validated, unless the user explicitly asked for a draft of that pull request. If
+you cannot mark it ready, say so at the top of the pull request description,
+naming the owner and the exact next step (`gh pr ready <url>`).
 
 Never open a pull request and mark it blocked. Apply a hold or block label, or
 any other review queue block, only when the user explicitly asks for it on that
 pull request. Record a checkpoint or unresolved decision in the pull request
 description. Report a merge or deployment risk to the user, who decides on a
 hold; it never justifies an agent-made draft or block.
+
+This section limits only what an agent may apply to park a pull request: draft
+state, a hold or block label, or a queue block. It changes nothing about
+mandatory gates. A failed or missing required check, requested changes, an
+unresolved review thread, a missing approval, a release or deployment gate and
+repository rulesets still block the merge exactly as before, and an agent never
+bypasses, waives or overrides one. Failed checks stay blocking, as
+`rules/01-workflow-overview.md` requires.
 
 ## Trusted Automation
 
