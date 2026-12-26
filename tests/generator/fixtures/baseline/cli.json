@@ -22,7 +22,7 @@
   "setup --check after defaults": {
     "exit_code": 0,
     "stderr": "",
-    "stdout": "Checking platform stubs against ai-rules v0.20.0 templates:\n  claude     CLAUDE.md                            present, matches template\n  cursor     .cursor/rules/ai-rules.mdc           missing\n  windsurf   .windsurf/rules/ai-rules.md          missing\n  copilot    .github/copilot-instructions.md      present, matches template\n             .github/agents/implementer-cloud.agent.md present, linked\n  amp        AGENTS.md                            missing\n\nSummary: 5 checked, 2 in sync, 0 extended, 0 modified, 3 missing, 0 not-ours.\nNative agents: 1 checked, 1 in sync, 0 drifted, 0 missing, 0 not-ours.\n"
+    "stdout": "Checking platform stubs against ai-rules v0.20.2 templates:\n  claude     CLAUDE.md                            present, matches template\n  cursor     .cursor/rules/ai-rules.mdc           missing\n  windsurf   .windsurf/rules/ai-rules.md          missing\n  copilot    .github/copilot-instructions.md      present, matches template\n             .github/agents/implementer-cloud.agent.md present, linked\n  amp        AGENTS.md                            missing\n\nSummary: 5 checked, 2 in sync, 0 extended, 0 modified, 3 missing, 0 not-ours.\nNative agents: 1 checked, 1 in sync, 0 drifted, 0 missing, 0 not-ours.\n"
   },
   "setup --help": {
     "exit_code": 0,
