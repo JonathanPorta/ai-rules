@@ -188,17 +188,32 @@ docs = Path(sys.argv[2]).read_text(encoding="utf-8")
 required_agent_fragments = [
     "Use `Validation Review Mode: auto-proceed` by default.",
     "Self-checks cannot satisfy independent review.",
-    "Leave the pull request as a draft. Never merge it",
+    "Leave the pull request ready for review, unless the user explicitly asked",
     "target: github-copilot",
     "disable-model-invocation: true",
     ".ai-rules/AGENTS.md",
     ".ai-rules/agents/implementer.md",
     "For an issue-assigned task",
     "For a prompt-started task",
-    "A draft pull request is the durable surface",
+    "A pull request is the durable surface",
 ]
 for fragment in required_agent_fragments:
     if fragment not in agent:
+        raise SystemExit(f"FAIL: cloud agent contract missing {fragment!r}")
+
+# Sentences that may wrap: compare with whitespace collapsed. They cover a runner
+# that cannot create a pull request, one that fails to after the work is done,
+# and the explicit-draft exception.
+collapsed_agent = " ".join(agent.split())
+for fragment in (
+    "Before production edits, confirm that the runner can create a pull request for this task.",
+    "If it cannot, stop and report the missing execution surface.",
+    "If creating the pull request fails after the work is done, push the task branch,",
+    "report the branch and the exact `gh pr create` command",
+    "do not leave the work only in the runner.",
+    "Never convert a ready pull request back to draft, unless the user explicitly asked",
+):
+    if fragment not in collapsed_agent:
         raise SystemExit(f"FAIL: cloud agent contract missing {fragment!r}")
 
 for name in ("templates/session-state.md", "rules/06-session-state.md"):
@@ -213,7 +228,7 @@ required_doc_fragments = [
     "Do not manually copy the profile",
     "Issue assignment:",
     "Prompt-started task:",
-    "and maintain a draft pull request for this task",
+    "and maintain a pull request for this task",
     ".ai-rules/setup.sh --check --platforms copilot",
 ]
 for fragment in required_doc_fragments:

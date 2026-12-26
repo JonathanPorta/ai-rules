@@ -20,7 +20,7 @@ Secret setup is human-run on this route too. For credential work only, before pl
 2. Reuse the existing task branch and pull request when one exists for this task. Update it with the requested diff and never open a duplicate. Otherwise create a task branch and open one pull request.
 3. Put progress and evidence in the pull request description and comments. The files the request asks you to change, including notes, are the content of the pull request. Add no task, session-state or planning files of your own.
 4. Retain relevant validation and review. Run the repository's canonical checks and record the commands and their observable output in the pull request. Review requirements stay in force.
-5. Honor the draft restrictions of the adapter or runner. If it is draft-only, leave the pull request as a draft.
+5. Open the pull request ready for review, unless the user explicitly asked for a draft of that pull request. Never open, keep or convert it as a draft unless the user explicitly asked for a draft of that pull request. If the adapter or runner creates a draft by itself, mark it ready for review as soon as the work is published and validated, unless the user explicitly asked for a draft of that pull request. If you cannot mark it ready, say so at the top of the pull request description, naming the owner and the exact next step (`gh pr ready <url>`). Never mark it blocked or apply a hold or block label unless the user explicitly asks.
 {{conventions_step}}
 ## Publication authority
 

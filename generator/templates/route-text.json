@@ -111,7 +111,7 @@
       "prohibited": "Do not make any remote change without the publication authority this route needs."
     },
     "pr.mark-ready": {
-      "prohibited": "Do not mark a pull request ready for review when the adapter or runner is draft-only."
+      "allowed": "Mark the task pull request ready for review unless the user explicitly asked for a draft of that pull request."
     },
     "review.report-findings": {
       "allowed": "Report findings, each citing the requirement it is judged against."
@@ -161,7 +161,7 @@
     "standard": "If the selected route is not `standard`, this {kind} does not apply: follow that route's file instead.",
     "review": "If the selected route is not `review`, this {kind} does not apply: follow that route's file instead.",
     "cloud": "If the selected route is not `standard`, this {kind} does not apply: follow that route's file instead.",
-    "cloud-pr": "If the selected route is not `standard`, this {kind} does not apply: follow that route's file instead. When the route is `remote-github` with `pull-request`, follow `.ai-rules-generated/routes/remote-github-pull-request.md` and keep this {kind}'s draft-only restrictions."
+    "cloud-pr": "If the selected route is not `standard`, this {kind} does not apply: follow that route's file instead. When the route is `remote-github` with `pull-request`, follow `.ai-rules-generated/routes/remote-github-pull-request.md` and keep this {kind}'s restrictions."
   },
   "loaded": {
     "agents/reviewer.md": "the reviewer profile; follow its review-only entry route",
